@@ -11,19 +11,28 @@ import {
   Tooltip,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import { useTable, useSortBy, useExpanded, useRowSelect, useFilters } from 'react-table';
+import {
+  useTable,
+  useSortBy,
+  useExpanded,
+  useRowSelect,
+  useFilters,
+} from 'react-table';
 import { SuspenseWithBoundary } from '../../../common/components/SuspenseWithBoundary';
 import { TargetRow } from './components/TargetRow';
-import { setFilters, useBatchesTableStateStore } from '../../../common/stores/batchesTableStateStore';
+import {
+  setFilters,
+  useBatchesTableStateStore,
+} from '../../../common/stores/batchesTableStateStore';
 import { useBatchContext } from '../../hooks/useBatchContext';
 import { TableToolbar } from '../TableToolbar';
 import { useTableSelectionColumn } from './hooks/useTableSelectionColumn';
 import { useTableColumns } from './hooks/useTableColumns';
 import { useGetTableData } from '../../hooks/useGetTableData';
 
-const TableContainer = styled('div')(({ theme }) => ({
+const TableContainer = styled('div')(() => ({
   display: 'grid',
-  width: '100%'
+  width: '100%',
 }));
 
 const StyledTable = styled(Table)(({ theme }) => ({
@@ -34,47 +43,60 @@ const StyledTable = styled(Table)(({ theme }) => ({
     alignItems: 'stretch',
     gap: theme.spacing(1),
     borderBottom: `1px solid ${theme.palette.divider}`,
-    padding: theme.spacing(0, 2)
+    padding: theme.spacing(0, 2),
   },
   '& th, td': {
     display: 'grid',
     placeItems: 'center',
     border: 0,
-    padding: 0
-  }
+    padding: 0,
+  },
 }));
 
 const FlexCell = styled('div')(({ theme }) => ({
   display: 'flex',
   justifyContent: 'center',
   alignItems: 'center',
-  gap: theme.spacing(1/2)
+  gap: theme.spacing(1 / 2),
 }));
 
 const StyledTableRow = styled(TableRow, {
-  shouldForwardProp: prop => prop !== 'maxNoSteps'
-})(({ theme, maxNoSteps }) => ({
-  gridTemplateColumns: maxNoSteps 
-    ? `40px 60px repeat(${maxNoSteps}, 282px)`
-    : '40px 60px'
+  shouldForwardProp: (prop) => prop !== 'maxNoSteps',
+})(({ maxNoSteps }) => ({
+  gridTemplateColumns: maxNoSteps
+    ? `40px 40px repeat(${maxNoSteps}, minmax(760px, 1fr))`
+    : '40px 60px',
 }));
 
-const StyledSortLabel = styled(TableSortLabel)(({ theme, active }) => ({
+const StyledSortLabel = styled(TableSortLabel)(({ active }) => ({
   '& svg': {
-    color: !active ? colors.grey[400] : undefined
-  }
+    color: !active ? colors.grey[400] : undefined,
+  },
 }));
 
 const BatchTableContent = () => {
   const tableData = useGetTableData();
   const batch = useBatchContext();
-  const expanded = useBatchesTableStateStore(useCallback(state => state.expanded[batch.id] || {}, [batch.id]));
-  const selected = useBatchesTableStateStore(useCallback(state => state.selected[batch.id] || {}, [batch.id]));
-  const filters = useBatchesTableStateStore(useCallback(state => state.filters[batch.id] || [], [batch.id]));
+  const expanded = useBatchesTableStateStore(
+    useCallback((state) => state.expanded[batch.id] || {}, [batch.id]),
+  );
+  const selected = useBatchesTableStateStore(
+    useCallback((state) => state.selected[batch.id] || {}, [batch.id]),
+  );
+  const filters = useBatchesTableStateStore(
+    useCallback((state) => state.filters[batch.id] || [], [batch.id]),
+  );
 
   const maxNoSteps = tableData.length
-    ? Math.max(...tableData.map(({ subRows }) => 
-        subRows.length ? subRows.map(({ reactions }) => reactions.length) : 0).flat())
+    ? Math.max(
+        ...tableData
+          .map(({ subRows }) =>
+            subRows.length
+              ? subRows.map(({ reactions }) => reactions.length)
+              : 0,
+          )
+          .flat(),
+      )
     : 0;
 
   const columns = useTableColumns(maxNoSteps);
@@ -82,7 +104,12 @@ const BatchTableContent = () => {
     {
       columns,
       data: tableData,
-      getRowId: (row, relativeIndex, parent) => parent ? [parent.id, row.id].join('.') : String(row.id),
+      autoResetExpanded: false,
+      autoResetSelectedRows: false,
+      autoResetFilters: false,
+      autoResetSortBy: false,
+      getRowId: (row, relativeIndex, parent) =>
+        parent ? [parent.id, row.id].join('.') : String(row.id),
       initialState: {
         expanded,
         selectedRowIds: selected,
@@ -100,21 +127,28 @@ const BatchTableContent = () => {
               `reactant-vendor-step-${index}`,
               `reactant-preferred-vendor-step-${index}`,
               `reactant-preferred-leadtime-step-${index}`,
-              `reactant-preferred-price-step-${index}`
+              `reactant-preferred-price-step-${index}`,
             ])
             .flat(),
-          'reactant-smiles'
-        ]
-      }
+          'reactant-smiles',
+        ],
+      },
     },
     useFilters,
     useSortBy,
     useExpanded,
     useRowSelect,
-    useTableSelectionColumn
+    useTableSelectionColumn,
   );
 
-  const { getTableProps, getTableBodyProps, headerGroups, prepareRow, rows, state } = tableInstance;
+  const {
+    getTableProps,
+    getTableBodyProps,
+    headerGroups,
+    prepareRow,
+    rows,
+    state,
+  } = tableInstance;
 
   useLayoutEffect(() => {
     setFilters(batch.id, state.filters);
@@ -128,20 +162,27 @@ const BatchTableContent = () => {
       <Divider />
       <StyledTable {...getTableProps()}>
         <TableHead>
-          {headerGroups.map(headerGroup => {
-            const { key: headerGroupKey, ...headerGroupProps } = headerGroup.getHeaderGroupProps();
+          {headerGroups.map((headerGroup) => {
+            const { key: headerGroupKey, ...headerGroupProps } =
+              headerGroup.getHeaderGroupProps();
             return (
-              <StyledTableRow 
+              <StyledTableRow
                 key={headerGroupKey}
-                {...headerGroupProps} 
+                {...headerGroupProps}
                 maxNoSteps={maxNoSteps}
               >
-                {headerGroup.headers.map(column => {
-                  const { key: headerKey, ...headerProps } = column.getHeaderProps();
+                {headerGroup.headers.map((column) => {
+                  const { key: headerKey, ...headerProps } =
+                    column.getHeaderProps();
                   if (column.canSort) {
-                    const { title, ...sortProps } = column.getSortByToggleProps();
+                    const sortProps = { ...column.getSortByToggleProps() };
+                    delete sortProps.title;
                     return (
-                      <Tooltip key={headerKey} title={`Sort by ${column.sortLabel}`} {...headerProps}>
+                      <Tooltip
+                        key={headerKey}
+                        title={`Sort by ${column.sortLabel}`}
+                        {...headerProps}
+                      >
                         <TableCell {...sortProps}>
                           <FlexCell>
                             {column.render('Header')}
@@ -166,14 +207,16 @@ const BatchTableContent = () => {
         </TableHead>
         <TableBody {...getTableBodyProps()}>
           {rows
-            .filter(row => row.depth === 0 && row.subRows.length !== row.originalSubRows.length 
-              ? row.subRows.length 
-              : true
+            .filter((row) =>
+              row.depth === 0 &&
+              row.subRows.length !== row.originalSubRows.length
+                ? row.subRows.length
+                : true,
             )
-            .map(row => {
+            .map((row) => {
               prepareRow(row);
               const { key: rowKey, ...rowProps } = row.getRowProps();
-              
+
               if (row.depth === 0) {
                 return (
                   <SuspenseWithBoundary key={rowKey}>
@@ -181,14 +224,14 @@ const BatchTableContent = () => {
                   </SuspenseWithBoundary>
                 );
               }
-              
+
               return (
-                <StyledTableRow 
+                <StyledTableRow
                   key={rowKey}
-                  {...rowProps} 
+                  {...rowProps}
                   maxNoSteps={maxNoSteps}
                 >
-                  {row.cells.map(cell => {
+                  {row.cells.map((cell) => {
                     const { key: cellKey, ...cellProps } = cell.getCellProps();
                     return (
                       <TableCell key={cellKey} {...cellProps}>

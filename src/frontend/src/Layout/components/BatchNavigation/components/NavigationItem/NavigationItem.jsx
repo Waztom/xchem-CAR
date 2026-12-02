@@ -1,37 +1,55 @@
 import React, { useCallback } from 'react';
 import { TreeItem } from '@mui/x-tree-view/TreeItem';
-import { Checkbox, CircularProgress, Fab, Tooltip, Typography } from '@mui/material';
+import {
+  Button,
+  Checkbox,
+  CircularProgress,
+  Fab,
+  Tooltip,
+} from '@mui/material';
 import { styled } from '@mui/material/styles';
-import { DeleteForever, PrecisionManufacturing, TableChart } from '@mui/icons-material';
+import {
+  DeleteForever,
+  PrecisionManufacturing,
+  TableChart,
+} from '@mui/icons-material';
 import { CgArrowsScrollV } from 'react-icons/cg';
 import { SuspenseWithBoundary } from '../../../../../common/components/SuspenseWithBoundary';
 import { IconComponent } from '../../../../../common/components/IconComponent';
-import { setBatchSelected, useBatchNavigationStore } from '../../../../../common/stores/batchNavigationStore';
+import {
+  setBatchSelected,
+  useBatchNavigationStore,
+} from '../../../../../common/stores/batchNavigationStore';
 import { useBatchViewsRefs } from '../../../../../common/stores/batchViewsRefsStore';
 import { useTemporaryId } from '../../../../../common/hooks/useTemporaryId';
 import { requestDeleteSubBatch } from '../../../../stores/deleteSubBatchDialogStore';
 import { useGetBatchProtocol } from './hooks/useGetBatchProtocol';
 import { useDownloadBatchCsv } from './hooks/useDownloadBatchCsv';
+import { setProjectViewDisplayed } from '../../../../../common/stores/layoutStore';
 
-const StyledTreeItem = styled(TreeItem)(({ theme }) => ({
+const StyledTreeItem = styled(TreeItem)(() => ({
   '& .MuiTreeItem-label': {
     display: 'flex',
     minWidth: 0,
-    alignItems: 'center'
+    alignItems: 'center',
   },
   '& .MuiTreeItem-content.Mui-leaf': {
-    cursor: 'default'
-  }
+    cursor: 'default',
+  },
 }));
 
-const BatchName = styled(Typography)(() => ({
-  flexGrow: 1
+const BatchName = styled(Button)(() => ({
+  flexGrow: 1,
+  justifyContent: 'flex-start',
+  textTransform: 'none',
+  minWidth: 0,
+  color: 'inherit',
 }));
 
 const ActionsWrapper = styled('div')(({ theme }) => ({
   display: 'flex',
-  gap: theme.spacing(1/4),
-  alignItems: 'center'
+  gap: theme.spacing(1 / 4),
+  alignItems: 'center',
 }));
 
 const StyledFab = styled(Fab)(({ theme }) => ({
@@ -43,9 +61,9 @@ const StyledFab = styled(Fab)(({ theme }) => ({
   '&:hover': {
     backgroundColor: theme.palette.error.light,
     '& .MuiSvgIcon-root': {
-      color: theme.palette.error.contrastText
-    }
-  }
+      color: theme.palette.error.contrastText,
+    },
+  },
 }));
 
 const StyledFabPrimary = styled(Fab)(({ theme }) => ({
@@ -57,14 +75,14 @@ const StyledFabPrimary = styled(Fab)(({ theme }) => ({
   '&:hover': {
     backgroundColor: theme.palette.primary.light,
     '& .MuiSvgIcon-root': {
-      color: theme.palette.primary.contrastText
-    }
-  }
+      color: theme.palette.primary.contrastText,
+    },
+  },
 }));
 
 const StyledIcon = styled('span')(() => ({
   width: '1.2em !important',
-  height: '1.2em !important'
+  height: '1.2em !important',
 }));
 
 const StyledDeleteIcon = styled(DeleteForever)(({ theme }) => ({
@@ -91,22 +109,34 @@ const StyledFabSuccess = styled(Fab)(({ theme }) => ({
   '&:hover': {
     backgroundColor: theme.palette.success.light,
     '& .MuiSvgIcon-root': {
-      color: theme.palette.success.contrastText
-    }
-  }
+      color: theme.palette.success.contrastText,
+    },
+  },
 }));
 
 const NavigationItemContent = ({ batch, subBatchNodes, elementRef }) => {
-  const displayed = useBatchNavigationStore(useCallback(state => state.selected[batch.id] || false, [batch.id]));
+  const displayed = useBatchNavigationStore(
+    useCallback((state) => state.selected[batch.id] || false, [batch.id]),
+  );
   const { isTemporaryId } = useTemporaryId();
   const isTemporaryBatch = isTemporaryId(batch.id);
   const deleteEnabled = !!batch.batch_id && !subBatchNodes.length;
   const protocol = useGetBatchProtocol(batch.id);
-  const { download: downloadCsv, loading: csvLoading } = useDownloadBatchCsv(batch);
+  const { download: downloadCsv, loading: csvLoading } =
+    useDownloadBatchCsv(batch);
 
   return (
     <>
-      <BatchName noWrap>{batch.batchtag}</BatchName>
+      <BatchName
+        onClick={(event) => {
+          event.stopPropagation();
+          setBatchSelected(batch.id, true);
+          setProjectViewDisplayed(true);
+          elementRef?.scrollIntoView({ behavior: 'smooth' });
+        }}
+      >
+        {batch.batchtag}
+      </BatchName>
       <ActionsWrapper>
         {isTemporaryBatch ? (
           <CircularProgress sx={{ width: '1.2em', height: '1.2em' }} />
@@ -132,7 +162,7 @@ const NavigationItemContent = ({ batch, subBatchNodes, elementRef }) => {
                   component="a"
                   href={protocol.zipfile}
                   download
-                  onClick={e => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
                 >
                   <StyledRobotIcon />
                 </StyledFabPrimary>
@@ -142,7 +172,7 @@ const NavigationItemContent = ({ batch, subBatchNodes, elementRef }) => {
               <StyledFabSuccess
                 size="small"
                 disabled={csvLoading}
-                onClick={e => {
+                onClick={(e) => {
                   e.stopPropagation();
                   downloadCsv();
                 }}
@@ -158,20 +188,23 @@ const NavigationItemContent = ({ batch, subBatchNodes, elementRef }) => {
               <Tooltip title="Scroll to batch">
                 <StyledFab
                   size="small"
-                  onClick={event => {
+                  onClick={(event) => {
                     event.stopPropagation();
                     elementRef.scrollIntoView({ behavior: 'smooth' });
                   }}
                   color="secondary"
                 >
-                  <IconComponent component={StyledIcon} Component={CgArrowsScrollV} />
+                  <IconComponent
+                    component={StyledIcon}
+                    Component={CgArrowsScrollV}
+                  />
                 </StyledFab>
               </Tooltip>
             )}
             <Tooltip title={displayed ? 'Hide batch' : 'Display batch'}>
               <Checkbox
                 checked={displayed}
-                onClick={e => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
                 onChange={(_, checked) => setBatchSelected(batch.id, checked)}
                 inputProps={{ 'aria-label': batch.batchtag }}
               />
@@ -185,14 +218,16 @@ const NavigationItemContent = ({ batch, subBatchNodes, elementRef }) => {
 
 export const NavigationItem = ({ node, children }) => {
   const { batch, children: subBatchNodes } = node;
-  const elementRef = useBatchViewsRefs(useCallback(state => state.refs[batch.id], [batch.id]));
+  const elementRef = useBatchViewsRefs(
+    useCallback((state) => state.refs[batch.id], [batch.id]),
+  );
 
   return (
     <StyledTreeItem
       nodeId={String(batch.id)}
       label={
         <SuspenseWithBoundary>
-          <NavigationItemContent 
+          <NavigationItemContent
             batch={batch}
             subBatchNodes={subBatchNodes}
             elementRef={elementRef}

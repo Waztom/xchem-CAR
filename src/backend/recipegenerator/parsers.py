@@ -299,6 +299,9 @@ def create_template_from_recipe(
                 else:
                     action_id = f"{action_type}_{action_num}"
                 
+                # Action numbers restart in each session; keep semantic IDs unique.
+                if action_id in action_ids:
+                    action_id = f"{session_id}_{action_id}"
                 action_ids[action_id] = {
                     "session": session_num,
                     "actionnumber": action_num

@@ -8,6 +8,7 @@ from .....models import Plate, Well
 from .....conversions import sanitize_for_python_var
 from .....recipe_utils import unparse_plate_type
 from ....labwareavailable import labware_plates
+from ....equipment import configured_labware
 from ..multichannel_analyzer import MultichannelAnalyzer
 
 logger = logging.getLogger(__name__)
@@ -48,13 +49,14 @@ class PlateFactory:
             The created plate object, or None if no deck slots available
         """
 
+        catalogue = configured_labware(self.session, labware_plates)
         index_slot = self.session.deck_manager.check_deck_slot_available()
         if index_slot:
             plate_index = index_slot
-            number_wells_in_column = labware_plates[labwaretype]["no_wells_in_column"]
-            max_well_volume = labware_plates[labwaretype]["volume_well"]
-            number_wells = labware_plates[labwaretype]["no_wells"]
-            number_columns = labware_plates[labwaretype]["no_columns"]
+            number_wells_in_column = catalogue[labwaretype]["no_wells_in_column"]
+            max_well_volume = catalogue[labwaretype]["volume_well"]
+            number_wells = catalogue[labwaretype]["no_wells"]
+            number_columns = catalogue[labwaretype]["no_columns"]
             sanitized_platename = sanitize_for_python_var(platename)
 
             plate_obj = Plate()

@@ -6,6 +6,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
+    "test:workbench": "node --test src/Workbench/*.test.js",
     "dev": "NODE_OPTIONS='--experimental-global-webcrypto' vite",
     "build": "vite build",
     "preview": "vite preview"

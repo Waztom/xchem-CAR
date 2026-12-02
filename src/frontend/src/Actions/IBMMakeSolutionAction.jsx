@@ -2,7 +2,7 @@ import React from 'react';
 import Container from 'react-bootstrap/Container';
 import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
-import Image from 'react-bootstrap/Image';
+import { ChemicalStructure } from '../Images/ChemicalStructure';
 
 import SetQuantity from '../SetActionInputs/SetQuantity.jsx';
 
@@ -16,24 +16,22 @@ const IBMMakeSolutionAction = ({ action, actionno, updateAction }) => {
       </h5>
       <Row>
         <Col>
-          <Image
+          <ChemicalStructure
             width={350}
             height={350}
-            src={action.soluteimage}
+            value={action.solutesmiles}
             alt={action.solute}
-            fluid
           />
           <SetQuantity
             action={action}
             updateAction={updateAction}
             name={'solute'}
           ></SetQuantity>
-          <Image
+          <ChemicalStructure
             width={350}
             height={350}
-            src={action.solventimage}
+            value={action.solventsmiles}
             alt={action.solvent}
-            fluid
           />
           <SetQuantity
             action={action}

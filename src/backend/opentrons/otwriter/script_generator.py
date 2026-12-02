@@ -12,6 +12,7 @@ from backend.models import (
     OTSession,
 )
 from backend.db_utils import get_reaction_query_set
+from ..equipment import catalogue_for_protocol
 
 from .file_manager import FileManager
 from .command_generator import CommandGenerator
@@ -67,6 +68,7 @@ class ScriptGenerator:
         # Initialize key properties from original OTWrite class
         self.reactionstep = otsessionobj.reactionstep
         self.otsessionobj = otsessionobj
+        self.equipment_catalogue = catalogue_for_protocol(otsessionobj.otbatchprotocol_id)
         self.otsession_id = otsessionobj.id
         self.otsessiontype = otsessionobj.sessiontype
         self.batchtag = batchtag
@@ -197,6 +199,17 @@ class ScriptGenerator:
             )
             raise
 
+    def compatible_tiprack_names(self, pipette):
+        catalogue = getattr(self, "equipment_catalogue", None)
+        if not isinstance(catalogue, dict):
+            return [rack.name for rack in self.tiprackqueryset]
+        candidates = next((item.get("tipracks") for item in catalogue["pipettes"]
+                           if item["labware"] == pipette.labware), None)
+        names = [rack.name for rack in self.tiprackqueryset if candidates is None or rack.labware in candidates]
+        if not names and candidates is not None:
+            raise ValueError(f"No compatible tip rack was allocated for {pipette.labware}.")
+        return names
+
     def setup_script(self):
         """Set up the script with initial imports, metadata, and function definitions."""
         # Add imports and metadata
@@ -246,7 +259,7 @@ class ScriptGenerator:
                 pipette_name=self.pipetteobj.name,
                 pipette_labware=self.pipetteobj.labware,
                 pipette_position=self.pipetteobj.position,
-                tiprack_names=[tiprack.name for tiprack in self.tiprackqueryset],
+                tiprack_names=self.compatible_tiprack_names(self.pipetteobj),
             )
         )
 
@@ -258,7 +271,7 @@ class ScriptGenerator:
                     pipette_name=self.mc_pipetteobj.name,
                     pipette_labware=self.mc_pipetteobj.labware,
                     pipette_position=self.mc_pipetteobj.position,
-                    tiprack_names=[tiprack.name for tiprack in self.tiprackqueryset],
+                    tiprack_names=self.compatible_tiprack_names(self.mc_pipetteobj),
                 )
             )
 
@@ -266,7 +279,7 @@ class ScriptGenerator:
         logger.info("Setting up tip tracking system")
         self.content.extend(
             self.command_generator.get_number_tips_available_setup(
-                num_tipracks=len(self.tiprackqueryset),
+                num_tipracks=len(self.compatible_tiprack_names(self.pipetteobj)),
                 channel_type=self.pipetteobj.type,
             )
         )
@@ -288,7 +301,7 @@ class ScriptGenerator:
             logger.info("Adding multi-channel tip state and functions")
             self.content.extend(
                 self.command_generator.get_number_tips_available_setup(
-                    num_tipracks=len(self.tiprackqueryset),
+                    num_tipracks=len(self.compatible_tiprack_names(self.mc_pipetteobj)),
                     channel_type="multi",
                     suffix="MC",
                 )

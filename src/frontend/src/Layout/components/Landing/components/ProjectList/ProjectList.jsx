@@ -1,96 +1,161 @@
+import React, { useState } from 'react';
 import {
-  Fab,
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  CircularProgress,
+  IconButton,
   List,
   ListItem,
-  ListItemSecondaryAction,
+  ListItemButton,
   ListItemText,
+  Stack,
+  TextField,
   Tooltip,
-  CircularProgress,
+  Typography,
 } from '@mui/material';
-import { styled } from '@mui/material/styles';
-import { DeleteForever } from '@mui/icons-material';
-import React from 'react';
+import { DeleteForever, ExpandMore, InfoOutlined } from '@mui/icons-material';
 import { SuspenseWithBoundary } from '../../../../../common/components/SuspenseWithBoundary';
 import { requestDeleteProject } from '../../../../stores/deleteProjectDialogStore';
 import { DeleteProjectDialog } from '../../../DeleteProjectDialog';
 import { setCurrentProject } from '../../../../../common/stores/currentProjectStore';
 import { useGetProjects } from '../../../../../common/hooks/useGetProjects';
 import { useTemporaryId } from '../../../../../common/hooks/useTemporaryId';
-
-const ICON_SIZE = 36;
-
-const StyledFab = styled(Fab)(({ theme }) => ({
-  color: theme.palette.error.main,
-  minHeight: 'unset',
-  width: ICON_SIZE,
-  height: ICON_SIZE,
-  boxShadow: 'none !important'
-}));
-
-const StyledProgress = styled(CircularProgress)(() => ({
-  display: 'block'
-}));
+import { ProjectDetailsDialog } from '../../../ProjectDetailsDialog/ProjectDetailsDialog';
+import { groupProjects, projectDate } from '../../../../projectPresentation';
 
 const ProjectListContent = () => {
-  const { data: projects } = useGetProjects();
+  const { data: projects = [] } = useGetProjects();
   const { isTemporaryId } = useTemporaryId();
-
+  const [search, setSearch] = useState('');
+  const [details, setDetails] = useState(null);
+  const groups = groupProjects(projects, search);
+  const count = groups.reduce(
+    (total, group) => total + group.projects.length,
+    0,
+  );
   return (
-    <List>
-      {projects && projects.length > 0 ? (
-        projects.map(project => (
-          <ListItem
-            key={project.id}
-            onClick={() => setCurrentProject(project)}
-            disabled={isTemporaryId(project.id)}
-            button
-          >
-            <ListItemText primary={project.name} />
-            <ListItemSecondaryAction>
-              {isTemporaryId(project.id) ? (
-                <StyledProgress size={ICON_SIZE} />
-              ) : (
-                <Tooltip title="Delete project">
-                  <StyledFab
-                    onClick={() => requestDeleteProject(project)}
-                    edge="end"
-                    aria-label="delete-project"
-                  >
-                    <DeleteForever />
-                  </StyledFab>
-                </Tooltip>
-              )}
-            </ListItemSecondaryAction>
-          </ListItem>
-        ))
-      ) : (
-        <ListItem>
-          <ListItemText primary="No projects found" />
-        </ListItem>
+    <Stack spacing={1} sx={{ p: 2 }}>
+      <TextField
+        label="Search projects"
+        type="search"
+        size="small"
+        fullWidth
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        helperText="Search by project, protein, submitter or organisation"
+      />
+      <Typography variant="body2" color="text.secondary" role="status">
+        {count} of {projects.length} projects
+      </Typography>
+      {!groups.length && (
+        <Typography color="text.secondary">
+          {projects.length
+            ? 'No projects match your search.'
+            : 'No projects found.'}
+        </Typography>
       )}
-    </List>
+      {groups.map((group) => (
+        <Accordion
+          key={`${search.trim().toLowerCase()}:${group.key}`}
+          defaultExpanded
+          disableGutters
+        >
+          <AccordionSummary expandIcon={<ExpandMore />}>
+            <Typography
+              component="h3"
+              variant="subtitle1"
+              sx={{ flex: 1, overflowWrap: 'anywhere' }}
+            >
+              {group.name}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
+              {group.projects.length}{' '}
+              {group.projects.length === 1 ? 'project' : 'projects'}
+            </Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ p: 0 }}>
+            <List disablePadding>
+              {group.projects.map((project) => (
+                <ListItem
+                  key={project.id}
+                  disablePadding
+                  secondaryAction={
+                    isTemporaryId(project.id) ? (
+                      <CircularProgress
+                        size={24}
+                        aria-label="Creating project"
+                      />
+                    ) : (
+                      <Stack direction="row" spacing={0.5}>
+                        <Tooltip title="View and edit project details">
+                          <IconButton
+                            size="small"
+                            aria-label={`Details for ${project.name}`}
+                            onClick={() => setDetails(project)}
+                          >
+                            <InfoOutlined />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Delete project">
+                          <IconButton
+                            size="small"
+                            color="error"
+                            aria-label="delete-project"
+                            onClick={() => requestDeleteProject(project)}
+                          >
+                            <DeleteForever />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
+                    )
+                  }
+                >
+                  <ListItemButton
+                    disabled={isTemporaryId(project.id)}
+                    aria-label={`Open project ${project.name}`}
+                    onClick={() => setCurrentProject(project)}
+                    sx={{ pr: 12 }}
+                  >
+                    <ListItemText
+                      primary={project.name}
+                      primaryTypographyProps={{
+                        sx: { overflowWrap: 'anywhere' },
+                      }}
+                      secondary={[
+                        project.submittername,
+                        project.submitterorganisation,
+                        project.init_date &&
+                          `Created ${projectDate(project.init_date)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    />
+                  </ListItemButton>
+                </ListItem>
+              ))}
+            </List>
+          </AccordionDetails>
+        </Accordion>
+      ))}
+      <ProjectDetailsDialog
+        project={details}
+        onClose={() => setDetails(null)}
+      />
+    </Stack>
   );
 };
 
 const LoadingFallback = () => (
-  <List>
-    <ListItem>
-      <StyledProgress size={ICON_SIZE} />
-      <ListItemText primary="Loading projects..." />
-    </ListItem>
-  </List>
+  <Stack direction="row" spacing={1} sx={{ p: 2 }}>
+    <CircularProgress size={24} />
+    <Typography>Loading projects…</Typography>
+  </Stack>
 );
-
 const ErrorFallback = ({ error }) => (
-  <List>
-    <ListItem>
-      <ListItemText
-        primary="Error loading projects"
-        secondary={error.message}
-        error
-      />
-    </ListItem>
-  </List>
+  <Typography sx={{ p: 2 }} color="error">
+    Error loading projects: {error.message}
+  </Typography>
 );
 
 export const ProjectList = () => (

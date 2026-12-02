@@ -72,9 +72,77 @@ pip; no host Python installation or manual venv activation is needed.
 default. The venv is outside ``/container`` so the workspace mount does not
 hide it.
 
-After updating an existing checkout, run **Dev Containers: Rebuild Container**.
+After changing the development Dockerfile or Python/Node runtime dependencies,
+run **Dev Containers: Rebuild Container**.
 If VS Code retains an older interpreter selection, choose
 ``/opt/venv/bin/python`` with **Python: Select Interpreter**.
+
+Update an Existing Development Checkout
+---------------------------------------
+
+The devcontainer mounts your checkout at ``/container``. The project-navigation
+and reaction-editor update requires migration ``0014_reaction_is_control``.
+It adds a control-label field, defaulting to false for existing reactions.
+No new dependencies or image rebuild are required for this update. Pending
+earlier migrations, including ``0013_opentrons_configuration``, are applied
+automatically by the migration command below.
+
+1. Let active uploads and protocol-generation tasks finish. Stop the Django
+   and Vite terminals with **Ctrl+C**, and stop Celery gracefully with **Ctrl+C**
+   once. Leave PostgreSQL and the other container services running.
+2. In the checkout used by your devcontainer, check for local changes before
+   switching branches. Commit your own changes before proceeding if the first
+   command reports any. Confirm that ``origin`` points to your personal copy.
+
+   .. code-block:: bash
+
+      cd /container
+      git status --short
+      git remote -v
+      git fetch origin
+      git switch master
+      git pull --ff-only origin master
+
+3. Apply migrations before restarting the application processes:
+
+   .. code-block:: bash
+
+      cd /container/src
+      python3 manage.py migrate --plan
+      python3 manage.py migrate --noinput
+      python3 manage.py showmigrations backend
+
+   Confirm that ``0014_reaction_is_control`` is marked ``[X]``.
+
+4. Start Django and Celery in separate devcontainer terminals:
+
+   .. code-block:: bash
+
+      cd /container/src
+      python3 manage.py runserver 0.0.0.0:8000
+
+   .. code-block:: bash
+
+      cd /container/src
+      celery -A CAR worker -l info
+
+5. Start Vite in another devcontainer terminal:
+
+   .. code-block:: bash
+
+      cd /container/src/frontend
+      npm run dev -- --host 0.0.0.0
+
+6. In VS Code's **Ports** panel, forward container port 8000 to local port
+   8000 and container port 3000 to local port 3000. Open
+   ``http://localhost:3000`` and hard-refresh the page. Open **Projects**, select
+   a batch and check its **Reactions** and **Protocol files** tabs. Batch-wide
+   settings are in **Show table summary, actions and filters**. The **Control**
+   toggle is metadata only; it does not alter
+   reagent additions or protocol generation.
+
+These commands retain the existing database and media files. Do not use
+``docker compose down -v`` during an update: it removes named data volumes.
 
 Launch Services
 ---------------

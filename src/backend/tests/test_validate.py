@@ -18,6 +18,7 @@ import pandas as pd
 from rdkit import Chem
 
 from backend.validate import ValidateFile
+from backend.models import Recipe
 
 
 # ---------------------------------------------------------------------------
@@ -590,13 +591,47 @@ class TestCheckReaction(TestCase):
         vf = self._make_vf()
         mock_smarts.side_effect = Exception("SMARTS lookup failed")
 
-        vf.checkReaction(
+        result = vf.checkReaction(
             reactant_pair_smiles=[("CC(=O)Cl", "NCC1CCOCC1")],
             reaction_names=["Amidation"],
             reaction_recipes=["standard"],
         )
         self.assertFalse(vf.validated)
         self.assertIn("check_reaction", vf.validate_dict["field"])
+        self.assertEqual(result, [])
+
+    @patch("backend.validate.get_recipe_smarts", side_effect=Recipe.DoesNotExist)
+    def test_missing_recipes_report_distinct_names_once(self, mock_smarts):
+        vf = self._make_vf()
+        result = vf.checkReaction(
+            reactant_pair_smiles=[("CC(=O)O", "CN")] * 3,
+            reaction_names=["Amidation"] * 3,
+            reaction_recipes=["screen-a", "screen-a", "screen-b"],
+            product_smiles=["CNC(C)=O"] * 3,
+            reaction_number=1,
+        )
+        self.assertFalse(vf.validated)
+        self.assertEqual(result, [])
+        self.assertEqual(mock_smarts.call_count, 2)
+        self.assertEqual(len(vf.validate_dict["warning_string"]), 2)
+        self.assertIn("Amidation / screen-a", vf.validate_dict["warning_string"][0])
+        self.assertIn("Amidation / screen-b", vf.validate_dict["warning_string"][1])
+        self.assertIn("reaction step 1", vf.validate_dict["warning_string"][0])
+
+    @patch("backend.validate.get_recipe_smarts", return_value=[])
+    def test_empty_smarts_accepts_valid_explicit_product(self, _smarts):
+        vf = self._make_vf()
+        result = vf.checkReaction([("CC(=O)O", "CN")], ["Amidation"], ["screen"], ["CNC(C)=O"])
+        self.assertTrue(vf.validated)
+        self.assertEqual(result, ["CNC(C)=O"])
+
+    @patch("backend.validate.get_recipe_smarts", return_value=[])
+    def test_empty_smarts_without_product_returns_validation_error(self, _smarts):
+        vf = self._make_vf()
+        result = vf.checkReaction([("CC(=O)O", "CN")], ["Amidation"], ["screen"])
+        self.assertFalse(vf.validated)
+        self.assertEqual(result, [])
+        self.assertIn("explicit product SMILES", vf.validate_dict["warning_string"][0])
 
     @patch("backend.validate.get_recipe_smarts")
     @patch("backend.validate.check_reactant_smarts")
@@ -797,6 +832,23 @@ class TestRetroAPIValidation(TestCase):
 class TestCustomChemValidation(TestCase):
     """Tests for the custom-chem validation path."""
 
+    @patch("backend.validate.get_recipe_smarts", side_effect=Recipe.DoesNotExist)
+    def test_missing_recipe_returns_errors_without_secondary_typeerror(self, _smarts):
+        csv = _make_custom_chem_csv_1step(reaction_recipes=["custom-a", "custom-b"], n_rows=2)
+        vf = ValidateFile(csv, "custom-chem")
+        self.assertFalse(vf.validated)
+        self.assertEqual(vf.target_smiles, [])
+        warnings = vf.validate_dict["warning_string"]
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("CSV row 2", warnings[0])
+        self.assertIn("CSV row 3", warnings[1])
+
+    @patch("backend.validate.get_recipe_smarts", side_effect=RuntimeError("lookup unavailable"))
+    def test_lookup_error_returns_validation_error_without_secondary_typeerror(self, _smarts):
+        vf = ValidateFile(_make_custom_chem_csv_1step(n_rows=1), "custom-chem")
+        self.assertFalse(vf.validated)
+        self.assertIn("lookup unavailable", vf.validate_dict["warning_string"][0])
+
     @patch("backend.validate.get_recipe_smarts")
     @patch("backend.validate.check_reactant_smarts")
     def test_valid_custom_chem_1step(self, mock_check, mock_smarts):
@@ -912,6 +964,12 @@ class TestCustomChemValidation(TestCase):
 
 class TestCombiCustomChemValidation(TestCase):
     """Tests for the combi-custom-chem validation path."""
+
+    @patch("backend.validate.get_recipe_smarts", side_effect=Recipe.DoesNotExist)
+    def test_missing_recipe_does_not_concatenate_none_products(self, _smarts):
+        vf = ValidateFile(_make_combi_csv_1step(), "combi-custom-chem")
+        self.assertFalse(vf.validated)
+        self.assertIn("was not found", vf.validate_dict["warning_string"][0])
 
     @patch("backend.validate.get_recipe_smarts")
     @patch("backend.validate.check_reactant_smarts")

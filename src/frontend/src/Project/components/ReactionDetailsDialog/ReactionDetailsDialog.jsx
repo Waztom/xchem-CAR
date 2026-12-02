@@ -1,3 +1,4 @@
+import { ChemicalStructure } from '../../../Images/ChemicalStructure';
 import React from 'react';
 import { Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
@@ -31,7 +32,7 @@ const ReactionNameWrapper = styled('div')(() => ({
   display: 'grid'
 }));
 
-const StyledImage = styled('img')(() => ({
+const StyledImage = styled(ChemicalStructure)(() => ({
   mixBlendMode: 'multiply'
 }));
 
@@ -43,7 +44,7 @@ const ReactionDetailsContent = () => {
       <DialogSection>
         <DialogSectionHeading>Reaction</DialogSectionHeading>
         <ReactionWrapper>
-          <StyledImage src={reaction?.image} width={270} height={60} />
+          <StyledImage reaction={reaction} alt="Reaction scheme" width={270} height={60} />
           <ReactionNameWrapper>
             <Typography noWrap>{reaction?.reactionclass}</Typography>
           </ReactionNameWrapper>

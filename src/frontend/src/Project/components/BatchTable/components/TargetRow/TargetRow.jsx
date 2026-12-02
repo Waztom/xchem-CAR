@@ -1,3 +1,4 @@
+import { ChemicalStructure } from '../../../../../Images/ChemicalStructure';
 import React from 'react';
 import { colors, TableCell, TableRow, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
@@ -18,7 +19,7 @@ const StyledName = styled(Typography)(() => ({
   fontWeight: 500
 }));
 
-const StyledImage = styled('img')(() => ({
+const StyledImage = styled(ChemicalStructure)(() => ({
   mixBlendMode: 'multiply'
 }));
 
@@ -49,11 +50,11 @@ const TargetRowContent = ({ row }) => {
       </TableCell>
 
       <TableCell>
-        <StyledImage 
-          src={target.image} 
-          width={120} 
-          height={60} 
-          alt={target.name} 
+        <StyledImage
+          value={target.smiles}
+          width={120}
+          height={60}
+          alt={target.name}
         />
       </TableCell>
 

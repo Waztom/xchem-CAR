@@ -24,6 +24,20 @@ from .models import (
 
 logger = logging.getLogger(__name__)
 
+
+def normalize_duration_unit(unit):
+    """Canonicalise legacy time-unit names without changing the duration value.
+
+    Unknown units are retained so the caller's validation can reject them.
+    Existing recipe versions are normalised on read rather than rewritten.
+    """
+    aliases = {
+        "s": "s", "sec": "s", "secs": "s", "second": "s", "seconds": "s",
+        "m": "m", "min": "m", "mins": "m", "minute": "m", "minutes": "m",
+        "h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h",
+    }
+    return aliases.get(unit.strip().lower(), unit) if isinstance(unit, str) else unit
+
 # ── plate-type mapping ─────────────────────────────────────────────
 # Old encoded recipes use flat strings like "workup1", "workup2",
 # "starting material".  Map them to (PlateRole, index) pairs.
@@ -251,7 +265,8 @@ def action_to_dict(action: RecipeAction) -> dict:
             "temperature": action.temperature,
             "temperature_unit": action.temperature_unit,
             "duration": action.duration,
-            "duration_unit": action.duration_unit,
+            "duration_unit": normalize_duration_unit(action.duration_unit),
+            "stirring_speed": action.stirring_speed,
             "plate_role": action.plate_role,
             "plate_role_index": action.plate_role_index,
         }

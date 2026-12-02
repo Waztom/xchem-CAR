@@ -1,3 +1,4 @@
+import { ChemicalStructure } from '../Images/ChemicalStructure';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
@@ -92,7 +93,7 @@ const TargetCard = ({ target, handleDelete }) => {
         targetid={target.id}
       ></SetTargetMassInput>
       <Card.Body>
-        <Card.Img src={target.image} fluid />
+        <ChemicalStructure value={target.smiles} alt={target.name} width="100%" height={100} />
       </Card.Body>
       <Button key={target.id} onClick={() => pressDelete(target.id)}>
         Delete Target

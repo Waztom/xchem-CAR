@@ -12,7 +12,6 @@ import Container from 'react-bootstrap/Container';
 import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
 import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
-import Image from 'react-bootstrap/Image';
 
 import IBMAddAction from '../Actions/IBMAddAction';
 import IBMConcentrateAction from '../Actions/IBMConcentrateAction';
@@ -376,7 +375,7 @@ const ReactionAccordian = ({ methodid }) => {
   useEffect(() => {
     async function fetchData() {
       try {
-        const request = await axios.get(`api/reactions?search=${methodid}`);
+        const request = await axios.get(`api/reactions/?method_id=${methodid}&fetchall=yes`);
         setReactions(request.data);
         setLoading(false);
       } catch (err) {
@@ -416,11 +415,7 @@ const ReactionAccordian = ({ methodid }) => {
                       placement="top"
                       delay={{ show: 0, hide: 0 }}
                       overlay={
-                        <Image
-                          className="reaction-image"
-                          src={reaction.reactionimage}
-                          fluid
-                        />
+                        <ReactionImage reaction={reaction} className="reaction-image" />
                       }
                     >
                       <Button className="reaction-image-button">

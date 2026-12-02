@@ -19,6 +19,7 @@ ordering sheets and interactive session visualisations.
    user/ot_protocols
    user/session_visualiser
    user/recipe_generator
+   user/workbench
 
 .. toctree::
    :maxdepth: 2
@@ -37,6 +38,7 @@ ordering sheets and interactive session visualisations.
    reference/troubleshooting
    reference/glossary
    reference/contributing
+   reference/security_scanning
 
 
 Indices and tables

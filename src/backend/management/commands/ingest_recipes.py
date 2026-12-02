@@ -35,7 +35,7 @@ from backend.models import (
     RecipeMixAction,
     RecipeStirAction,
 )
-from backend.recipe_utils import parse_plate_type
+from backend.recipe_utils import parse_plate_type, normalize_duration_unit
 from backend.recipebuilder.encodedrecipes import encoded_recipes
 
 logger = logging.getLogger(__name__)
@@ -266,7 +266,7 @@ def _create_stir_action(session: RecipeActionSession, action: dict) -> None:
         temperature=temp.get("value", 25),
         temperature_unit=temp.get("unit", "degC"),
         duration=dur.get("value", 1),
-        duration_unit=dur.get("unit", "hours"),
+        duration_unit=normalize_duration_unit(dur.get("unit", "h")),
         plate_role=role,
         plate_role_index=idx,
     )

@@ -23,6 +23,7 @@ from backend.models import (
     RecipeMixAction,
 )
 from backend.recipe_utils import (
+    normalize_duration_unit,
     parse_plate_type,
     unparse_plate_type,
     get_latest_recipe,
@@ -43,6 +44,24 @@ from backend.recipe_utils import (
 from .test_recipe_models import ingest_recipe_from_json
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+
+
+class DurationUnitNormalizationTests(UnitTestCase):
+    def test_recognized_time_units_use_canonical_codes(self):
+        for expected, aliases in [
+            ("s", ["s", "sec", "secs", "second", "seconds"]),
+            ("m", ["m", "min", "mins", "minute", "minutes"]),
+            ("h", ["h", "hr", "hrs", "hour", "hours"]),
+        ]:
+            for alias in aliases:
+                with self.subTest(unit=alias):
+                    self.assertEqual(normalize_duration_unit(alias), expected)
+                    self.assertEqual(normalize_duration_unit(f" {alias.upper()} "), expected)
+
+    def test_unknown_or_missing_units_are_not_silently_reinterpreted(self):
+        for value in ["days", "milliseconds", "", None, 12]:
+            with self.subTest(unit=value):
+                self.assertEqual(normalize_duration_unit(value), value)
 
 
 # ═══════════════════════════════════════════════════════════════════

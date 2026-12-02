@@ -6,6 +6,7 @@ import pandas as pd
 from rdkit import Chem
 
 from .recipe_utils import get_recipe_smarts
+from .models import Recipe
 from .chem_utils import check_reactant_smarts, combi_chem
 
 import logging
@@ -159,7 +160,10 @@ class ValidateFile(object):
                         reaction_names=reaction_names,
                         reaction_recipes=reaction_recipes,
                         product_smiles=product_smiles,
+                        reaction_number=reaction_number,
                     )
+                    if not self.validated:
+                        return
                     if reaction_number == max_no_steps:
                         self.target_smiles = self.target_smiles + product_smiles
                     reaction_info[
@@ -386,7 +390,10 @@ class ValidateFile(object):
                         reactant_pair_smiles=reactant_pair_smiles,
                         reaction_names=reaction_names,
                         reaction_recipes=reaction_recipes,
+                        reaction_number=reaction_number,
                     )
+                    if not self.validated:
+                        return
                     if reaction_number == max_no_steps_combi_group:
                         self.target_smiles = self.target_smiles + product_smiles
                     reaction_combi_group_info[
@@ -594,20 +601,52 @@ class ValidateFile(object):
         reaction_names: list[str],
         reaction_recipes: list[str],
         product_smiles: list[str] = None,
+        reaction_number: int = None,
     ):
+        reaction_name = reaction_recipe = reactant_pair = None
         try:
             product_created_smiles = []
+            recipe_smarts = {}
+            missing_recipes = False
+            # Report every distinct missing recipe before processing chemistry.
+            # A supplied product does not replace the procedure needed later.
+            for index, (reaction_name, reaction_recipe) in enumerate(
+                zip(reaction_names, reaction_recipes)
+            ):
+                key = (reaction_name, reaction_recipe)
+                if key in recipe_smarts:
+                    continue
+                try:
+                    recipe_smarts[key] = get_recipe_smarts(*key)
+                except Recipe.DoesNotExist:
+                    recipe_smarts[key] = None
+                    context = f" at reaction step {reaction_number}" if reaction_number is not None else ""
+                    if getattr(self, "upload_type", None) == "custom-chem":
+                        context += f" (first referenced on CSV row {index + 2})"
+                    self.add_warning(
+                        field="check_reaction",
+                        warning_string=(
+                            f"Recipe '{reaction_name} / {reaction_recipe}' was not found{context}. "
+                            "Import or create this exact reaction class and recipe name in "
+                            "Workbench > Recipes, then retry the upload."
+                        ),
+                    )
+                    missing_recipes = True
+            if missing_recipes:
+                self.validated = False
+                return []
             # reactant_pair_smiles_ordered = []
             for index, (reactant_pair, reaction_name, reaction_recipe) in enumerate(
                 zip(reactant_pair_smiles, reaction_names, reaction_recipes)
             ):
-                smarts = get_recipe_smarts(reaction_name, reaction_recipe)
-                if not all(smarts):
-                    print(
-                        "Warning ignoring smarts pattern for reaction: ", reaction_name
-                    )
-                    print("This can only be used for custom chem uploads")
-                    product_created_smiles.append(product_smiles[index])
+                smarts = recipe_smarts[(reaction_name, reaction_recipe)]
+                if not smarts or not all(smarts):
+                    if product_smiles is None:
+                        raise ValueError("Recipe has no reaction SMARTS; provide explicit product SMILES in a custom chemistry upload")
+                    product_mol = Chem.MolFromSmiles(product_smiles[index])
+                    if product_mol is None:
+                        raise ValueError("Provided product SMILES is invalid")
+                    product_created_smiles.append(Chem.MolToSmiles(product_mol))
                     # reactant_pair_smiles_ordered.append(reactant_pair)
                     continue
 
@@ -647,3 +686,4 @@ class ValidateFile(object):
                 ),
             )
             self.validated = False
+            return []

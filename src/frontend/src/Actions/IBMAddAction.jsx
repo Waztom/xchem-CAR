@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 
-import Image from 'react-bootstrap/Image';
+import { ChemicalStructure } from '../Images/ChemicalStructure';
 import Container from 'react-bootstrap/Container';
 import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
@@ -24,7 +24,6 @@ const IBMAddAction = ({ action, actionno, updateAction, handleDelete }) => {
   const actiontype = Action.actiontype;
   const id = Action.id;
   const Smiles = Action.materialsmiles;
-  const SVG = Action.materialimage;
 
   function handleShow() {
     setShow(true);
@@ -79,7 +78,7 @@ const IBMAddAction = ({ action, actionno, updateAction, handleDelete }) => {
             smiles={Smiles}
           ></JSMEModal>
           <Button className="editcompound" onClick={() => handleShow()}>
-            <Image src={SVG} alt={action.material} fluid />
+            <ChemicalStructure value={Smiles} alt={action.material} />
           </Button>
           {MCuleid !== null ? (
             <Button onClick={() => openInNewTab(Action.mculeurl)}>

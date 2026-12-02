@@ -15,6 +15,7 @@ from ..managers.pipette_manager import PipetteManager
 from ..managers.material_manager import MaterialManager
 from ..managers.data_manager import DataManager
 from ....models import OTSession
+from ...equipment import catalogue_for_protocol
 from ....db_utils import get_reaction_query_set
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,7 @@ class BaseSession(ABC):
         """
         self.reactionstep = reactionstep
         self.otbatchprotocolobj = otbatchprotocolobj
+        self.equipment_catalogue = catalogue_for_protocol(otbatchprotocolobj)
         self.actionsessionqueryset = actionsessionqueryset
         self.customSMcsvpath = customSMcsvpath
         self.use_multichannel = use_multichannel

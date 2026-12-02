@@ -3,6 +3,7 @@ from django.db.models import QuerySet
 
 from .....models import Plate, Well, Reaction, Column
 from .....conversions import well_index_to_well_name
+from ....equipment import configured_labware
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +160,7 @@ class WellManager:
         well_obj.role_index = role_index
         well_obj.index = wellindex
         well_obj.name = well_index_to_well_name(
-            wellindex=wellindex, platesize=plate_obj.numberwells
+            wellindex=wellindex, platesize=plate_obj.numberwells, rows=plate_obj.numberwellsincolumn
         )
         well_obj.volume = volume
         well_obj.smiles = smiles
@@ -246,7 +247,7 @@ class WellManager:
         # Get max fill percentage from labware definition (default to 80% if not specified)
         from backend.opentrons.labwareavailable import labware_plates
 
-        max_fill_percentage = labware_plates.get(labware_type, {}).get(
+        max_fill_percentage = configured_labware(self.session, labware_plates).get(labware_type, {}).get(
             "max_fill_percentage", 80
         )
 

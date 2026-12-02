@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { colors, Tooltip, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { IconComponent } from '../../../../common/components/IconComponent';
 import { IoFootsteps } from 'react-icons/io5';
@@ -9,149 +9,158 @@ import { AutocompleteFilter } from '../components/AutocompleteFilter';
 import {
   createTableMethodAutocompleteFilter,
   createTableMethodYesNoFilter,
-  createTableMethodSmilesFilter
+  createTableMethodSmilesFilter,
 } from '../utils/createTableMethodFilters';
 import {
   createTableTargetAutocompleteFilter,
   createTableTargetRangeFilter,
-  createTableTargetYesNoFilter
+  createTableTargetYesNoFilter,
 } from '../utils/createTableTargetFilters';
 import { YesNoFilter } from '../components/YesNoFilter';
 import { RangeFilter } from '../components/RangeFilter';
-import { PREFERRED_LEAD_TIME, PREFERRED_PRICE, PREFERRED_VENDORS } from '../../../constants/preferredContstants';
+import {
+  PREFERRED_LEAD_TIME,
+  PREFERRED_PRICE,
+  PREFERRED_VENDORS,
+} from '../../../constants/preferredContstants';
 import { PreferredFlagIndicator } from '../components/PreferredFlagIndicator/PreferredFlagIndicator';
 import { formatPreferredVendorsString } from '../../../utils/formatPreferredVendorsString';
 import { SmilesFilter } from '../components/SmilesFilter/SmilesFilter';
 import { requestReactionDetailsDialog } from '../../../stores/reactionDetailsDialogStore';
+import { ReactionSettings } from '../../ReactionSettings';
 
-const StyledCellWrapper = styled('div')(({ theme }) => ({
+const StyledCellWrapper = styled('div')(() => ({
   width: '100%',
-  textAlign: 'center'
+  textAlign: 'center',
 }));
 
 const FlexCell = styled('div')(({ theme }) => ({
   display: 'flex',
   justifyContent: 'center',
   alignItems: 'center',
-  gap: theme.spacing(1/2)
-}));
-
-const ReactionWrapper = styled('div')(({ theme, unsuccessful }) => ({
-  display: 'grid',
-  cursor: 'pointer',
-  backgroundColor: unsuccessful ? colors.red[100] : 'transparent'
-}));
-
-const ReactionContent = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gap: theme.spacing(1)
-}));
-
-const StyledImage = styled('img')(() => ({
-  mixBlendMode: 'multiply'
+  gap: theme.spacing(1 / 2),
 }));
 
 const PreferredIndicators = styled('div')(({ theme }) => ({
   display: 'grid',
-  gap: theme.spacing()
+  gap: theme.spacing(),
 }));
 
-const filterByMethodReactionName = createTableMethodAutocompleteFilter((row, ids, filterValue) =>
-  filterValue.includes(row.values[ids[0]])
+const filterByMethodReactionName = createTableMethodAutocompleteFilter(
+  (row, ids, filterValue) => filterValue.includes(row.values[ids[0]]),
 );
 
 const filterByMethodOTExecutable = createTableMethodYesNoFilter(
-  (row, ids, filterValue) => row.values[ids[0]] === filterValue
+  (row, ids, filterValue) => row.values[ids[0]] === filterValue,
 );
 
 const filterByTargetCatalogEntry = createTableTargetYesNoFilter(
-  (row, ids, filterValue) => !!row.values[ids[0]].length === filterValue
+  (row, ids, filterValue) => !!row.values[ids[0]].length === filterValue,
 );
 
-const filterByTargetVendor = createTableTargetAutocompleteFilter((row, ids, filterValue) => {
-  const vendors = row.original.catalogentries.map(({ vendor }) => vendor);
-  return filterValue.some(value => vendors.includes(value));
-});
+const filterByTargetVendor = createTableTargetAutocompleteFilter(
+  (row, ids, filterValue) => {
+    const vendors = row.original.catalogentries.map(({ vendor }) => vendor);
+    return filterValue.some((value) => vendors.includes(value));
+  },
+);
 
-const filterByTargetLeadTime = createTableTargetRangeFilter((row, ids, filterValue) => {
-  const leadTimes = row.original.catalogentries.map(({ leadtime }) => leadtime);
-  const [min, max] = filterValue;
-  return leadTimes.some(leadTime => min >= leadTime && leadTime <= max);
-});
+const filterByTargetLeadTime = createTableTargetRangeFilter(
+  (row, ids, filterValue) => {
+    const leadTimes = row.original.catalogentries.map(
+      ({ leadtime }) => leadtime,
+    );
+    const [min, max] = filterValue;
+    return leadTimes.some((leadTime) => min >= leadTime && leadTime <= max);
+  },
+);
 
-const filterByTargetPrice = createTableTargetRangeFilter((row, ids, filterValue) => {
-  const prices = row.original.catalogentries.map(({ upperprice }) => upperprice);
-  const [min, max] = filterValue;
-  return prices.some(price => price >= min && price <= max);
-});
+const filterByTargetPrice = createTableTargetRangeFilter(
+  (row, ids, filterValue) => {
+    const prices = row.original.catalogentries.map(
+      ({ upperprice }) => upperprice,
+    );
+    const [min, max] = filterValue;
+    return prices.some((price) => price >= min && price <= max);
+  },
+);
 
-const filterByMethodReactantVendor = index =>
+const filterByMethodReactantVendor = (index) =>
   createTableMethodAutocompleteFilter((row, ids, filterValue) => {
     const vendors = (
       row.original.reactions?.[index]?.reactants?.map(({ catalogentries }) =>
-        catalogentries?.map(({ vendor }) => vendor)
+        catalogentries?.map(({ vendor }) => vendor),
       ) || []
     ).flat(2);
-    return filterValue.some(value => vendors.includes(value));
+    return filterValue.some((value) => vendors.includes(value));
   });
 
-const filterByMethodPreferredReactantVendor = index =>
+const filterByMethodPreferredReactantVendor = (index) =>
   createTableMethodYesNoFilter(
-    (row, ids, filterValue) => filterValue === row.original.reactions?.[index]?.preferredVendor
+    (row, ids, filterValue) =>
+      filterValue === row.original.reactions?.[index]?.preferredVendor,
   );
 
-const filterByMethodPreferredReactantLeadTime = index =>
+const filterByMethodPreferredReactantLeadTime = (index) =>
   createTableMethodYesNoFilter(
-    (row, ids, filterValue) => filterValue === row.original.reactions?.[index]?.preferredLeadTime
+    (row, ids, filterValue) =>
+      filterValue === row.original.reactions?.[index]?.preferredLeadTime,
   );
 
-const filterByMethodPreferredReactantPrice = index =>
+const filterByMethodPreferredReactantPrice = (index) =>
   createTableMethodYesNoFilter(
-    (row, ids, filterValue) => filterValue === row.original.reactions?.[index]?.preferredPrice
+    (row, ids, filterValue) =>
+      filterValue === row.original.reactions?.[index]?.preferredPrice,
   );
 
-const filterByMethodReactantsExcludeSmiles = createTableMethodSmilesFilter((row, ids, filterValue) => {
-  const smiles = (row.original.reactions?.map(({ reactants }) => reactants?.map(({ smiles }) => smiles)) || []).flat();
-  return !smiles.some(smile => filterValue.includes(smile));
-});
+const filterByMethodReactantsExcludeSmiles = createTableMethodSmilesFilter(
+  (row, ids, filterValue) => {
+    const smiles = (
+      row.original.reactions?.map(({ reactants }) =>
+        reactants?.map(({ smiles }) => smiles),
+      ) || []
+    ).flat();
+    return !smiles.some((smile) => filterValue.includes(smile));
+  },
+);
 
-const ReactionCell = ({ reaction, value, onClick }) => (
+const ReactionCell = ({ reaction, onClick }) => (
   <SuspenseWithBoundary fallback={<FlexCell>Loading...</FlexCell>}>
-    <FlexCell>
-      <Tooltip title="Show reaction details">
-        <ReactionWrapper 
-          unsuccessful={!reaction.success}
-          onClick={onClick}
-        >
-          <ReactionContent>
-            <StyledImage src={reaction.image} width={270} height={60} />
-            <Typography variant="caption" noWrap>
-              {value}
-            </Typography>
-          </ReactionContent>
-        </ReactionWrapper>
-      </Tooltip>
-      <PreferredIndicators>
-        <PreferredFlagIndicator reaction={reaction} type="vendor" />
-        <PreferredFlagIndicator reaction={reaction} type="leadTime" />
-        <PreferredFlagIndicator reaction={reaction} type="price" />
-      </PreferredIndicators>
-    </FlexCell>
+    <ReactionSettings
+      reactionId={reaction.id}
+      onInspect={onClick}
+      unsuccessful={!reaction.success}
+      indicators={
+        <PreferredIndicators>
+          <PreferredFlagIndicator reaction={reaction} type="vendor" />
+          <PreferredFlagIndicator reaction={reaction} type="leadTime" />
+          <PreferredFlagIndicator reaction={reaction} type="price" />
+        </PreferredIndicators>
+      }
+    />
   </SuspenseWithBoundary>
 );
 
-export const useTableColumns = maxNoSteps => {
+export const useTableColumns = (maxNoSteps) => {
   const reactantVendorFilters = useMemo(() => {
-    return new Array(maxNoSteps).fill(0).map((_, index) => filterByMethodReactantVendor(index));
+    return new Array(maxNoSteps)
+      .fill(0)
+      .map((_, index) => filterByMethodReactantVendor(index));
   }, [maxNoSteps]);
   const preferredReactantVendorFilters = useMemo(() => {
-    return new Array(maxNoSteps).fill(0).map((_, index) => filterByMethodPreferredReactantVendor(index));
+    return new Array(maxNoSteps)
+      .fill(0)
+      .map((_, index) => filterByMethodPreferredReactantVendor(index));
   }, [maxNoSteps]);
   const preferredReactantLeadTimeFilters = useMemo(() => {
-    return new Array(maxNoSteps).fill(0).map((_, index) => filterByMethodPreferredReactantLeadTime(index));
+    return new Array(maxNoSteps)
+      .fill(0)
+      .map((_, index) => filterByMethodPreferredReactantLeadTime(index));
   }, [maxNoSteps]);
   const preferredReactantPriceFilters = useMemo(() => {
-    return new Array(maxNoSteps).fill(0).map((_, index) => filterByMethodPreferredReactantPrice(index));
+    return new Array(maxNoSteps)
+      .fill(0)
+      .map((_, index) => filterByMethodPreferredReactantPrice(index));
   }, [maxNoSteps]);
 
   const columns = useMemo(() => {
@@ -168,7 +177,7 @@ export const useTableColumns = maxNoSteps => {
             </Typography>
           </StyledCellWrapper>
         ),
-        sortType: 'number'
+        sortType: 'number',
       },
       ...new Array(maxNoSteps).fill(0).map((_, index) => ({
         accessor: `reactions[${index}].reactionclass`,
@@ -180,28 +189,32 @@ export const useTableColumns = maxNoSteps => {
             <Typography component="span">{index + 1}</Typography>
           </FlexCell>
         ),
-        Cell: ({ value, row }) => {
+        Cell: ({ row }) => {
           const reaction = row.original.reactions[index];
           if (!reaction) return null;
-          
+
           return (
             <ReactionCell
               reaction={reaction}
-              value={value}
               onClick={() => requestReactionDetailsDialog(reaction)}
             />
           );
         },
-        Filter: ({ column: { filterValue, setFilter }, preFilteredFlatRows }) => (
+        Filter: ({
+          column: { filterValue, setFilter },
+          preFilteredFlatRows,
+        }) => (
           <SuspenseWithBoundary>
             <AutocompleteFilter
               id={`reaction-${index + 1}-filter`}
               options={[
                 ...new Set(
                   preFilteredFlatRows
-                    .filter(row => row.depth === 1)
-                    .map(row => row.original.reactions?.[index]?.reactionclass)
-                )
+                    .filter((row) => row.depth === 1)
+                    .map(
+                      (row) => row.original.reactions?.[index]?.reactionclass,
+                    ),
+                ),
               ].sort()}
               label={`Reaction type - step ${index + 1}`}
               placeholder="Reaction type"
@@ -210,7 +223,7 @@ export const useTableColumns = maxNoSteps => {
             />
           </SuspenseWithBoundary>
         ),
-        filter: filterByMethodReactionName
+        filter: filterByMethodReactionName,
       })),
       {
         accessor: 'otchem',
@@ -225,7 +238,7 @@ export const useTableColumns = maxNoSteps => {
             />
           );
         },
-        filter: filterByMethodOTExecutable
+        filter: filterByMethodOTExecutable,
       },
       {
         accessor: 'catalogentries',
@@ -240,23 +253,31 @@ export const useTableColumns = maxNoSteps => {
             />
           );
         },
-        filter: filterByTargetCatalogEntry
+        filter: filterByTargetCatalogEntry,
       },
       {
         id: 'target-vendor',
         defaultCanFilter: true,
         filterOrder: 3,
-        Filter: ({ column: { filterValue, setFilter }, preFilteredFlatRows }) => {
+        Filter: ({
+          column: { filterValue, setFilter },
+          preFilteredFlatRows,
+        }) => {
           return (
             <AutocompleteFilter
               id="target-vendor-filter"
               options={[
                 ...new Set(
                   preFilteredFlatRows
-                    .filter(row => row.depth === 0)
-                    .map(row => row.original.catalogentries?.map(({ vendor }) => vendor) || [])
-                    .flat()
-                )
+                    .filter((row) => row.depth === 0)
+                    .map(
+                      (row) =>
+                        row.original.catalogentries?.map(
+                          ({ vendor }) => vendor,
+                        ) || [],
+                    )
+                    .flat(),
+                ),
               ].sort()}
               label="Target vendor"
               placeholder="Target vendor"
@@ -265,16 +286,23 @@ export const useTableColumns = maxNoSteps => {
             />
           );
         },
-        filter: filterByTargetVendor
+        filter: filterByTargetVendor,
       },
       {
         id: 'target-leadtime',
         defaultCanFilter: true,
         filterOrder: 4,
-        Filter: ({ column: { filterValue, setFilter }, preFilteredFlatRows }) => {
+        Filter: ({
+          column: { filterValue, setFilter },
+          preFilteredFlatRows,
+        }) => {
           const leadTimes = preFilteredFlatRows
-            .filter(row => row.depth === 0)
-            .map(row => row.original.catalogentries?.map(({ leadtime }) => leadtime) || [])
+            .filter((row) => row.depth === 0)
+            .map(
+              (row) =>
+                row.original.catalogentries?.map(({ leadtime }) => leadtime) ||
+                [],
+            )
             .flat();
           return (
             <RangeFilter
@@ -287,16 +315,24 @@ export const useTableColumns = maxNoSteps => {
             />
           );
         },
-        filter: filterByTargetLeadTime
+        filter: filterByTargetLeadTime,
       },
       {
         id: 'target-price',
         defaultCanFilter: true,
         filterOrder: 5,
-        Filter: ({ column: { filterValue, setFilter }, preFilteredFlatRows }) => {
+        Filter: ({
+          column: { filterValue, setFilter },
+          preFilteredFlatRows,
+        }) => {
           const prices = preFilteredFlatRows
-            .filter(row => row.depth === 0)
-            .map(row => row.original.catalogentries?.map(({ upperprice }) => upperprice) || [])
+            .filter((row) => row.depth === 0)
+            .map(
+              (row) =>
+                row.original.catalogentries?.map(
+                  ({ upperprice }) => upperprice,
+                ) || [],
+            )
             .flat();
 
           return (
@@ -310,29 +346,33 @@ export const useTableColumns = maxNoSteps => {
             />
           );
         },
-        filter: filterByTargetPrice
+        filter: filterByTargetPrice,
       },
       ...new Array(maxNoSteps).fill(0).map((_, index) => {
         return {
           id: `reactant-vendor-step-${index}`,
           defaultCanFilter: true,
           filterOrder: 7,
-          Filter: ({ column: { filterValue, setFilter }, preFilteredFlatRows }) => {
+          Filter: ({
+            column: { filterValue, setFilter },
+            preFilteredFlatRows,
+          }) => {
             return (
               <AutocompleteFilter
                 id={`reactant-vendor-${index + 1}-filter`}
                 options={[
                   ...new Set(
                     preFilteredFlatRows
-                      .filter(row => row.depth === 1)
-                      .map(row =>
-                        row.original.reactions?.[index]?.reactants.map(({ catalogentries }) =>
-                          catalogentries.map(({ vendor }) => vendor)
-                        )
+                      .filter((row) => row.depth === 1)
+                      .map((row) =>
+                        row.original.reactions?.[index]?.reactants.map(
+                          ({ catalogentries }) =>
+                            catalogentries.map(({ vendor }) => vendor),
+                        ),
                       )
                       .flat(2)
-                      .filter(vendor => !!vendor)
-                  )
+                      .filter((vendor) => !!vendor),
+                  ),
                 ].sort()}
                 label={`Reactant vendor - step ${index + 1}`}
                 placeholder="Reactant vendor"
@@ -341,7 +381,7 @@ export const useTableColumns = maxNoSteps => {
               />
             );
           },
-          filter: reactantVendorFilters[index]
+          filter: reactantVendorFilters[index],
         };
       }),
       ...new Array(maxNoSteps).fill(0).map((_, index) => {
@@ -359,7 +399,7 @@ export const useTableColumns = maxNoSteps => {
               />
             );
           },
-          filter: preferredReactantVendorFilters[index]
+          filter: preferredReactantVendorFilters[index],
         };
       }),
       ...new Array(maxNoSteps).fill(0).map((_, index) => {
@@ -377,7 +417,7 @@ export const useTableColumns = maxNoSteps => {
               />
             );
           },
-          filter: preferredReactantLeadTimeFilters[index]
+          filter: preferredReactantLeadTimeFilters[index],
         };
       }),
       ...new Array(maxNoSteps).fill(0).map((_, index) => {
@@ -395,7 +435,7 @@ export const useTableColumns = maxNoSteps => {
               />
             );
           },
-          filter: preferredReactantPriceFilters[index]
+          filter: preferredReactantPriceFilters[index],
         };
       }),
       {
@@ -412,15 +452,15 @@ export const useTableColumns = maxNoSteps => {
             />
           );
         },
-        filter: filterByMethodReactantsExcludeSmiles
-      }
+        filter: filterByMethodReactantsExcludeSmiles,
+      },
     ];
   }, [
     maxNoSteps,
     reactantVendorFilters,
     preferredReactantVendorFilters,
     preferredReactantLeadTimeFilters,
-    preferredReactantPriceFilters
+    preferredReactantPriceFilters,
   ]);
 
   return columns;

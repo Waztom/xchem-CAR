@@ -3,9 +3,12 @@ Manages pipette and tip rack selection, creation, and configuration.
 """
 
 import logging
+import math
+from copy import deepcopy
 from statistics import median
 
 from ....models import Pipette, TipRack, Well
+from ...equipment import DEFAULT_PIPETTES, DEFAULT_TIPRACKS
 
 logger = logging.getLogger(__name__)
 
@@ -26,218 +29,47 @@ class PipetteManager:
         """
         self.session = session
 
-        # Define available pipettes and their properties
-        self.pipettes_available = [
-            {
-                "labware": "p10_single",
-                "position": "right",
-                "type": "single",
-                "maxvolume": 10,
-                "minvolume": 1,
-            },
-            {
-                "labware": "p300_single",
-                "position": "right",
-                "type": "single",
-                "maxvolume": 300,
-                "minvolume": 30,
-            },
-            {
-                "labware": "p1000_single_gen2",
-                "position": "right",
-                "type": "single",
-                "maxvolume": 1000,
-                "minvolume": 100,
-            },
-            {
-                "labware": "p300_multi_gen2",
-                "position": "left",
-                "type": "multi",
-                "maxvolume": 300,
-                "minvolume": 30,
-            },
-            {
-                "labware": "p20_multi_gen2",
-                "position": "left",
-                "type": "multi",
-                "maxvolume": 20,
-                "minvolume": 1,
-            },
-        ]
+        catalogue = getattr(session, "equipment_catalogue", None)
+        self.pipettes_available = ([deepcopy(item) for item in catalogue["pipettes"] if item["enabled"]]
+                                   if isinstance(catalogue, dict) else deepcopy(DEFAULT_PIPETTES))
+        self.tipracks_available = ({item["name"]: deepcopy(item) for item in catalogue["tipracks"] if item["enabled"]}
+                                  if isinstance(catalogue, dict) else deepcopy(DEFAULT_TIPRACKS))
 
-        # Define available tip racks
-        self.tipracks_available = {
-            "opentrons_96_tiprack_20ul": {"maxvolume": 20, "minvolume": 1},
-            "opentrons_96_tiprack_300ul": {"maxvolume": 300, "minvolume": 20},
-            "opentrons_96_tiprack_1000ul": {"maxvolume": 1000, "minvolume": 100},
-        }
+    def tiprack_for_pipette(self, pipette):
+        allowed = pipette.get("tipracks", list(self.tipracks_available))
+        racks = [(name, data) for name, data in self.tipracks_available.items()
+                 if name in allowed and data["maxvolume"] >= pipette["maxvolume"]]
+        if not racks:
+            raise ValueError(f"No enabled compatible tip rack for {pipette['labware']}.")
+        return min(racks, key=lambda pair: pair[1]["maxvolume"])[0]
 
     def get_tip_rack_type(self, rounded_volumes: list) -> str:
-        """
-        Gets OT tiprack best suited for transferring volumes (uL)
-        that minimises the number of transfers required.
+        """Select an enabled rack compatible with the selected single-channel pipette."""
+        if isinstance(getattr(self.session, "equipment_catalogue", None), dict):
+            return self.tiprack_for_pipette(self.get_pipette_type(rounded_volumes))
+        # Preserve the public helper's bundled-default behaviour for old callers.
+        target = median(rounded_volumes) if rounded_volumes else 300
+        racks = sorted(self.tipracks_available, key=lambda key: self.tipracks_available[key]["maxvolume"])
+        if not racks:
+            raise ValueError("No enabled tip racks are available.")
+        return next((name for name in racks if self.tipracks_available[name]["maxvolume"] >= target), racks[-1])
 
-        Parameters
-        ----------
-        rounded_volumes: list
-            The list of rounded volumes needed for a set of actions
-
-        Returns
-        -------
-        tipracktype: str
-            The most suitable tiprack type
-        """
-        try:
-            if not rounded_volumes:
-                logger.warning("No volumes provided for tip rack selection")
-                return "opentrons_96_tiprack_300ul"  # Default to medium tips
-
-            # Find the median volume to determine most appropriate tip size
-            median_volume = median(rounded_volumes)
-            logger.debug(f"Median volume for tip selection: {median_volume}µL")
-
-            # Choose appropriate tip rack based on volume needs
-            if median_volume <= 20:
-                return "opentrons_96_tiprack_20ul"
-            elif median_volume <= 300:
-                return "opentrons_96_tiprack_300ul"
-            else:
-                return "opentrons_96_tiprack_1000ul"
-
-        except Exception as e:
-            logger.error(f"Error selecting tip rack type: {str(e)}")
-            return "opentrons_96_tiprack_300ul"  # Default to medium tips if there's an error
-
-    def get_pipette_type(
-        self, rounded_volumes: list, channel_type: str = "single"
-    ) -> dict:
-        """
-        Gets the type of pipette that minimizes the number of transfers
-        needed for transferring volumes (uL).
-
-        Parameters
-        ----------
-        rounded_volumes: list
-            The list of rounded volumes that need to be transferred
-        channel_type: str
-            The type of channel eg. single or multi. Default set to single
-
-        Returns
-        -------
-        pipette_type: dict
-            The pipette configuration needed
-        """
-        try:
-            if not rounded_volumes:
-                # Default to P300 if no volumes provided
-                for pipette in self.pipettes_available:
-                    if pipette["maxvolume"] == 300 and pipette["type"] == channel_type:
-                        return pipette
-                # If no matching pipette found, default to first compatible one
-                for pipette in self.pipettes_available:
-                    if pipette["type"] == channel_type:
-                        return pipette
-                return self.pipettes_available[0]
-
-            # Get median volume for optimal pipette selection
-            median_transfer_volume = median(rounded_volumes)
-            logger.debug(
-                f"Median volume for pipette selection: {median_transfer_volume}µL"
-            )
-
-            # Filter for pipettes that match the channel type
-            compatible_pipettes = [
-                p for p in self.pipettes_available if p["type"] == channel_type
-            ]
-            if not compatible_pipettes:
-                logger.warning(
-                    f"No pipettes found for channel type: {channel_type}, using defaults"
-                )
-                return self.pipettes_available[0]
-
-            # Find pipettes with sufficient volume capacity
-            suitable_pipettes = [
-                p
-                for p in compatible_pipettes
-                if p["maxvolume"] >= median_transfer_volume
-            ]
-            if not suitable_pipettes:
-                # If no pipette has sufficient capacity, use the largest available
-                largest_pipette = max(compatible_pipettes, key=lambda p: p["maxvolume"])
-                logger.warning(
-                    f"No pipettes can handle {median_transfer_volume}µL in a single transfer. "
-                    f"Using largest available: {largest_pipette['labware']} ({largest_pipette['maxvolume']}µL)"
-                )
-                return largest_pipette
-
-            # Compare pipettes based on transfer efficiency
-            pipette_compare_dict = {}
-            for pipette in suitable_pipettes:
-                volume_difference = pipette["maxvolume"] - median_transfer_volume
-                number_transfers = self.get_number_transfers(
-                    pipette_volume=pipette["maxvolume"], rounded_volumes=rounded_volumes
-                )
-                pipette_compare_dict[pipette["labware"]] = {
-                    "notransfers": number_transfers,
-                    "volumedifference": volume_difference,
-                }
-
-            # Select pipette with minimum number of transfers
-            if not pipette_compare_dict:
-                return suitable_pipettes[0]
-
-            minimum_transfers = min(
-                [
-                    pipette_data["notransfers"]
-                    for pipette_data in pipette_compare_dict.values()
-                ]
-            )
-
-            optimal_pipettes = [
-                pipette_name
-                for pipette_name, pipette_data in pipette_compare_dict.items()
-                if pipette_data["notransfers"] == minimum_transfers
-            ]
-
-            # If multiple pipettes have the same number of transfers, choose the one with
-            # the smallest volume difference (most precise)
-            if len(optimal_pipettes) > 1:
-                minimum_volume_difference = min(
-                    [
-                        pipette_compare_dict[pipette_name]["volumedifference"]
-                        for pipette_name in optimal_pipettes
-                    ]
-                )
-
-                optimal_pipettes = [
-                    pipette_name
-                    for pipette_name in optimal_pipettes
-                    if pipette_compare_dict[pipette_name]["volumedifference"]
-                    == minimum_volume_difference
-                ]
-
-            # Get the full pipette info for the selected pipette
-            selected_pipette = next(
-                (
-                    pipette
-                    for pipette in self.pipettes_available
-                    if pipette["labware"] == optimal_pipettes[0]
-                ),
-                suitable_pipettes[0],  # Fallback
-            )
-
-            logger.info(
-                f"Selected pipette: {selected_pipette['labware']} for {channel_type} channel operations"
-            )
-            return selected_pipette
-
-        except Exception as e:
-            logger.error(f"Error selecting pipette type: {str(e)}")
-            # Default to P300 if there's an error
-            for pipette in self.pipettes_available:
-                if pipette["maxvolume"] == 300 and pipette["type"] == channel_type:
-                    return pipette
-            return self.pipettes_available[0]
+    def get_pipette_type(self, rounded_volumes: list, channel_type: str = "single") -> dict:
+        """Choose a configured candidate that covers the smallest transfer, then minimise transfers."""
+        compatible = [item for item in self.pipettes_available if item["type"] == channel_type]
+        if not compatible:
+            raise ValueError(f"No enabled {channel_type}-channel pipette is available.")
+        if not rounded_volumes:
+            return next((item for item in compatible if item["maxvolume"] == 300), compatible[0])
+        smallest = min(volume for volume in rounded_volumes if volume > 0)
+        compatible = [item for item in compatible if item["minvolume"] <= smallest]
+        if not compatible:
+            raise ValueError(f"Transfers down to {smallest} µL are below the enabled pipettes' minimum volumes.")
+        typical = median(rounded_volumes)
+        return min(compatible, key=lambda item: (
+            self.get_number_transfers(item["maxvolume"], rounded_volumes),
+            abs(item["maxvolume"] - typical),
+        ))
 
     def get_number_transfers(self, pipette_volume: int, rounded_volumes: list) -> int:
         """
@@ -265,9 +97,7 @@ class PipetteManager:
                     number_transfers += 1
                 else:
                     # Need multiple transfers
-                    transfers_needed = (
-                        volume + pipette_volume - 1
-                    ) // pipette_volume  # Ceiling division
+                    transfers_needed = math.ceil(volume / pipette_volume)
                     number_transfers += transfers_needed
 
             return number_transfers
@@ -348,6 +178,12 @@ class PipetteManager:
                 channel_type="multi",
             )
 
+            if isinstance(getattr(self.session, "equipment_catalogue", None), dict):
+                rack_type = self.tiprack_for_pipette(mc_pipette_type)
+                if not TipRack.objects.filter(otsession_id=self.session.otsessionobj, labware=rack_type).exists():
+                    if not self.create_tiprack_model(rack_type):
+                        raise ValueError("No deck slot is available for a compatible multichannel tip rack.")
+
             mc_pipette = Pipette()
             mc_pipette.otsession_id = self.session.otsessionobj
             mc_pipette.position = mc_pipette_type["position"]
@@ -367,6 +203,8 @@ class PipetteManager:
 
         except Exception as e:
             logger.error(f"Error creating multi-channel pipette: {str(e)}")
+            if isinstance(getattr(self.session, "equipment_catalogue", None), dict):
+                raise
             return None
 
     def create_tiprack_model(self, name: str):

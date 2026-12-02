@@ -3,6 +3,7 @@ import math
 
 from .....models import Plate
 from ....labwareavailable import labware_plates
+from ....equipment import configured_labware
 
 logger = logging.getLogger(__name__)
 
@@ -48,14 +49,15 @@ class LabwareSelector:
         labware_plate_type: str
             The best suited labware type for the requirements
         """
+        catalogue = configured_labware(self.session, labware_plates)
         role = role.lower()
         median_volume = self.session.data_manager.get_median_value(values=volumes)
 
         possible_labware_plate_types = [
             labware_plate
-            for labware_plate in labware_plates
-            if role in labware_plates[labware_plate]["type"]
-            and labware_plates[labware_plate]["max_temp"] >= temperature
+            for labware_plate in catalogue
+            if role in catalogue[labware_plate]["type"]
+            and catalogue[labware_plate]["max_temp"] >= temperature
         ]
 
         if not possible_labware_plate_types:
@@ -67,12 +69,13 @@ class LabwareSelector:
         vial_compare_dict = {}
 
         for labware_plate in possible_labware_plate_types:
-            max_temp = labware_plates[labware_plate]["max_temp"]
-            max_volume_vial = labware_plates[labware_plate]["volume_well"]
-            no_plate_vials = labware_plates[labware_plate]["no_wells"]
+            max_temp = catalogue[labware_plate]["max_temp"]
+            max_volume_vial = catalogue[labware_plate]["volume_well"] * catalogue[labware_plate].get("max_fill_percentage", 80) / 100
+            no_plate_vials = catalogue[labware_plate]["no_wells"]
 
-            if not wellsneeded:
-                wellsneeded = sum(
+            candidate_wells = wellsneeded
+            if candidate_wells is None:
+                candidate_wells = sum(
                     [
                         self.session.material_manager.get_number_vials(
                             max_volume_vial=max_volume_vial, volume_material=volume
@@ -81,7 +84,7 @@ class LabwareSelector:
                     ]
                 )
 
-            no_plates_needed = int(math.ceil(wellsneeded / no_plate_vials))
+            no_plates_needed = int(math.ceil(candidate_wells / no_plate_vials))
             volume_difference = max_volume_vial - median_volume
             temp_difference = max_temp - temperature
 
@@ -91,9 +94,9 @@ class LabwareSelector:
                 f"Volume Difference: {volume_difference}, "
                 f"Temperature Difference: {temp_difference}"
             )
-            if role == "reaction":  # Reaction plates can only fill one well
+            if role not in {"startingmaterial", "solvent"}:  # Per-reaction output must fit a well
                 max_volume_exceeded_test = all(
-                    [False if max_volume_vial - vol <= 0 else True for vol in volumes]
+                    [vol <= max_volume_vial for vol in volumes]
                 )
                 if (
                     volume_difference < 0
@@ -109,7 +112,7 @@ class LabwareSelector:
             vial_compare_dict[labware_plate] = {
                 "noplatesneeded": no_plates_needed,
                 "volumedifference": volume_difference,
-                "novialsneeded": wellsneeded,
+                "novialsneeded": candidate_wells,
                 "tempdifference": temp_difference,
             }
 
@@ -124,14 +127,14 @@ class LabwareSelector:
                 # For starting materials, use the largest available plate that can handle the temperature
                 fallback_plates = [
                     p
-                    for p in labware_plates
-                    if "startingmaterial" in labware_plates[p]["type"]
-                    and labware_plates[p]["max_temp"] >= temperature
+                    for p in catalogue
+                    if "startingmaterial" in catalogue[p]["type"]
+                    and catalogue[p]["max_temp"] >= temperature
                 ]
                 if fallback_plates:
                     # Sort by volume capacity (descending)
                     fallback_plates.sort(
-                        key=lambda x: labware_plates[x]["volume_well"], reverse=True
+                        key=lambda x: catalogue[x]["volume_well"], reverse=True
                     )
                     logger.info(
                         f"Falling back to largest compatible plate: {fallback_plates[0]}"
@@ -142,10 +145,10 @@ class LabwareSelector:
                     logger.warning(
                         "No compatible labware found, defaulting to standard 96-well plate"
                     )
-                    return "plateone_96_wellplate_2500ul"
+                    raise ValueError(f"No enabled labware can accommodate {role} at {temperature} °C.")
             else:
                 # For other plate types
-                return "plateone_96_wellplate_2500ul"
+                raise ValueError(f"No enabled labware can accommodate {role} at {temperature} °C.")
 
         minimum_no_plates_needed = min(
             (d["noplatesneeded"] for d in vial_compare_dict.values())

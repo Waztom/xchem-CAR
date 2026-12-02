@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import json
 import os
 from typing import TYPE_CHECKING
 from zipfile import ZipFile
@@ -36,6 +37,7 @@ from ..models import (
 from ..opentrons.otsession import SessionOrchestrator
 from ..opentrons.otwriter import ScriptGenerator
 from ..recipe_utils import get_recipe_intramolecular
+from ..opentrons.equipment import current_configuration
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -127,6 +129,7 @@ def create_ot_script(batchids: list, protocol_name: str, custom_SM_files: dict =
         to CSV file path.  Format: ``{"batch_id": "path/to/csv"}``
     """
     task_summary = {}
+    equipment_snapshot = None
 
     with transaction.atomic():
         otprojectobj = OTProject()
@@ -142,27 +145,28 @@ def create_ot_script(batchids: list, protocol_name: str, custom_SM_files: dict =
             )
 
             # Ensure action models exist for every reaction in this batch
-            if not actionsessionqueryset:
-                for reactionobj in reactionqueryset:
-                    reactant_pair_smiles = list(
-                        reactionobj.reactants.all().values_list(
-                            "smiles", flat=True
-                        )
+            for reactionobj in reactionqueryset:
+                if actionsessionqueryset and reactionobj.actionsessions.exists():
+                    continue
+                reactant_pair_smiles = list(
+                    reactionobj.reactants.all().values_list(
+                        "smiles", flat=True
                     )
-                    intramolecular = (
-                        get_recipe_intramolecular(
-                            reactionobj.reactionclass, reactionobj.recipe
-                        )
-                        and len(reactant_pair_smiles) == 1
+                )
+                intramolecular = (
+                    get_recipe_intramolecular(
+                        reactionobj.reactionclass, reactionobj.recipe
                     )
-                    CreateEncodedActionModels(
-                        reaction_class=reactionobj.reactionclass,
-                        recipe_name=reactionobj.recipe,
-                        intramolecular=intramolecular,
-                        target_id=reactionobj.method_id.target_id.id,
-                        reaction_id=reactionobj.id,
-                        reactant_pair_smiles=reactant_pair_smiles,
-                    )
+                    and len(reactant_pair_smiles) == 1
+                )
+                CreateEncodedActionModels(
+                    reaction_class=reactionobj.reactionclass,
+                    recipe_name=reactionobj.recipe,
+                    intramolecular=intramolecular,
+                    target_id=reactionobj.method_id.target_id.id,
+                    reaction_id=reactionobj.id,
+                    reactant_pair_smiles=reactant_pair_smiles,
+                )
 
             batchtag = get_batch_tag(batchid=batchid)
             otbatchprotocolqueryset = get_ot_batch_protocol_query_set(
@@ -178,11 +182,19 @@ def create_ot_script(batchids: list, protocol_name: str, custom_SM_files: dict =
                 task_summary[batchid] = True
                 continue
 
+            # Capture configuration once for all new batches in this run.
+            if equipment_snapshot is None:
+                equipment_snapshot = current_configuration()
+            if use_multichannel and not any(item["enabled"] and item["type"] == "multi"
+                                           for item in equipment_snapshot["catalogue"]["pipettes"]):
+                raise ValueError("Enable a multichannel pipette in Workbench > Opentrons before requesting multichannel protocols.")
+
             # Create a fresh batch protocol
             otbatchprotocolobj = OTBatchProtocol()
             otbatchprotocolobj.batch_id = Batch.objects.get(id=batchid)
             otbatchprotocolobj.otproject_id = otprojectobj
             otbatchprotocolobj.celery_taskid = current_task.request.id
+            otbatchprotocolobj.equipment_configuration = equipment_snapshot
             otbatchprotocolobj.save()
 
             custom_sm_csv_path = _get_custom_sm_csv_path(
@@ -444,6 +456,9 @@ class ZipOTBatchProtocol:
             return
 
         with ZipFile(self.ziptmpfp, "w") as ziparchive:
+            snapshot = getattr(self.otbatchprotocolobj, "equipment_configuration", None)
+            if isinstance(snapshot, dict) and snapshot:
+                ziparchive.writestr("equipment_configuration.json", json.dumps(snapshot, indent=2))
             for session in ot_sessions:
                 for model, file_field, dest_dir in self._ARTIFACT_TYPES:
                     self._add_artifacts_to_zip(
@@ -514,16 +529,19 @@ class ZipOTBatchProtocol:
         """Add any session visualization HTML files to the zip archive.
 
         Visualization files are written to ``MEDIA_ROOT/session_visualizations/``
-        by ``SessionVisualizer`` during script generation.  We glob for all
-        ``.html`` files in that directory and add them under a
-        ``sessionvisualizations/`` subdirectory in the zip.
+        by ``SessionVisualizer`` during script generation. Only include files
+        belonging to scripts in this protocol, under ``sessionvisualizations/``.
         """
         viz_dir = os.path.join(self.mediaroot, "session_visualizations")
         if not os.path.isdir(viz_dir):
             return
-        for fname in os.listdir(viz_dir):
-            if fname.endswith(".html"):
-                filepath = os.path.join(viz_dir, fname)
+        script_names = OTScript.objects.filter(
+            otsession_id__otbatchprotocol_id=self.otbatchprotocolobj
+        ).values_list("otscript", flat=True)
+        for script_name in script_names:
+            fname = os.path.splitext(os.path.basename(script_name))[0] + "-session.html"
+            filepath = os.path.join(viz_dir, fname)
+            if os.path.isfile(filepath):
                 arcname = os.path.join("sessionvisualizations", fname)
                 ziparchive.write(filename=filepath, arcname=arcname)
 

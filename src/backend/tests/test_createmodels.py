@@ -1046,6 +1046,17 @@ class TestCreateStirActionModel(TestCase):
         mock_stir.save.assert_called_once()
 
     @patch("backend.createmodels.StirAction")
+    def test_legacy_recipe_time_units_are_normalized_for_runtime_actions(self, MockStir):
+        for unit, expected in [("hours", "h"), ("minutes", "m"), ("seconds", "s")]:
+            with self.subTest(unit=unit):
+                obj = self._make_instance()
+                mock_stir = MockStir.return_value = MagicMock()
+                recipe_stir = MagicMock(duration=1.5, duration_unit=unit)
+                obj.createStirActionModel(MagicMock(), recipe_stir)
+                self.assertEqual(mock_stir.duration, 1.5)
+                self.assertEqual(mock_stir.durationunit, expected)
+
+    @patch("backend.createmodels.StirAction")
     def test_catches_exception(self, MockStir):
         obj = self._make_instance()
         MockStir.side_effect = Exception("DB error")

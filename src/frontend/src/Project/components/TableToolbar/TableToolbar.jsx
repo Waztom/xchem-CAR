@@ -1,5 +1,11 @@
-import React, { Fragment, useCallback, useState } from 'react';
-import { Accordion, AccordionDetails, AccordionSummary, Typography } from '@mui/material';
+import React, { useCallback, useState } from 'react';
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Box,
+  Typography,
+} from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { ExpandMore } from '@mui/icons-material';
 import { SuspenseWithBoundary } from '../../../common/components/SuspenseWithBoundary';
@@ -7,9 +13,10 @@ import { useBatchesTableStateStore } from '../../../common/stores/batchesTableSt
 import { useBatchContext } from '../../hooks/useBatchContext';
 import { ToolbarSection } from './components/ToolbarSection';
 import { ButtonSection } from './components/ButtonSection';
+import { BatchPanel } from '../../../Workbench/BatchPanel';
 
-const StyledAccordion = styled(Accordion)(({ theme }) => ({
-  margin: '0 !important'
+const StyledAccordion = styled(Accordion)(() => ({
+  margin: '0 !important',
 }));
 
 const StyledAccordionDetails = styled(AccordionDetails)(({ theme }) => ({
@@ -18,44 +25,48 @@ const StyledAccordionDetails = styled(AccordionDetails)(({ theme }) => ({
   overflow: 'auto',
   padding: `${theme.spacing()}px ${theme.spacing(2)}`,
   '& > *:nth-of-type(2)': {
-    flex: '1 0 320px'
-  }
+    flex: '1 0 320px',
+  },
 }));
 
-const FirstColumn = styled('div')(({ theme }) => ({
-  flex: '0 0 260px'
+const FirstColumn = styled('div')(() => ({
+  flex: '0 0 260px',
 }));
 
 const FilterColumn = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.spacing(),
-  width: '100%'
+  width: '100%',
 }));
 
-const StyledHeading = styled(Typography)(({ theme }) => ({
-  fontWeight: 500
+const StyledHeading = styled(Typography)(() => ({
+  fontWeight: 500,
 }));
 
 const TableToolbarContent = ({ tableInstance }) => {
   const batch = useBatchContext();
   const { columns } = tableInstance;
   const [accordionOpen, setAccordionOpen] = useState(false);
+  const [settingsVisited, setSettingsVisited] = useState(false);
 
   const selectedMethodsIds = useBatchesTableStateStore(
     useCallback(
-      state =>
+      (state) =>
         Object.entries(state.selected[batch.id] || {})
-          .filter(([_, value]) => value)
+          .filter(([, value]) => value)
           .map(([key]) => Number(key.split('.')[1])),
-      [batch.id]
-    )
+      [batch.id],
+    ),
   );
 
   return (
     <StyledAccordion
       expanded={accordionOpen}
       elevation={0}
-      onChange={(_, expanded) => setAccordionOpen(expanded)}
+      onChange={(_, expanded) => {
+        setAccordionOpen(expanded);
+        if (expanded) setSettingsVisited(true);
+      }}
     >
       <AccordionSummary expandIcon={<ExpandMore />}>
         <StyledHeading>
@@ -65,21 +76,23 @@ const TableToolbarContent = ({ tableInstance }) => {
       <StyledAccordionDetails>
         <FirstColumn>
           <ToolbarSection title="Summary">
-            <Typography>Selected methods: {selectedMethodsIds.length}</Typography>
+            <Typography>
+              Selected methods: {selectedMethodsIds.length}
+            </Typography>
           </ToolbarSection>
           <SuspenseWithBoundary>
-            <ButtonSection 
-              tableInstance={tableInstance} 
-              selectedMethodsIds={selectedMethodsIds} 
+            <ButtonSection
+              tableInstance={tableInstance}
+              selectedMethodsIds={selectedMethodsIds}
             />
           </SuspenseWithBoundary>
         </FirstColumn>
         <ToolbarSection title="Filters">
           <FilterColumn>
             {columns
-              .filter(column => column.canFilter)
+              .filter((column) => column.canFilter)
               .sort((a, b) => a.filterOrder - b.filterOrder)
-              .map(column => (
+              .map((column) => (
                 <SuspenseWithBoundary key={column.id}>
                   {column.render('Filter')}
                 </SuspenseWithBoundary>
@@ -87,6 +100,11 @@ const TableToolbarContent = ({ tableInstance }) => {
           </FilterColumn>
         </ToolbarSection>
       </StyledAccordionDetails>
+      {settingsVisited && (
+        <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
+          <BatchPanel batch={batch} compact />
+        </Box>
+      )}
     </StyledAccordion>
   );
 };

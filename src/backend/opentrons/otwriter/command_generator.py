@@ -8,6 +8,8 @@ transfers, mixing, tip handling, etc.
 import logging
 from typing import Dict, List
 
+from ..equipment import custom_definition
+
 logger = logging.getLogger(__name__)
 
 
@@ -30,6 +32,7 @@ class CommandGenerator:
             Parent script generator
         """
         self.script_generator = script_generator
+        self._embedded_definitions = set()
         logger.info("CommandGenerator initialized")
 
     # ------------------------------------------------------------------
@@ -97,6 +100,18 @@ class CommandGenerator:
             "def run(protocol: protocol_api.ProtocolContext):",
         ]
 
+    def _load_labware(self, variable, load_name, slot, category):
+        definition = custom_definition(self.script_generator, load_name, category)
+        if definition is None:
+            return [f"{self.indent()}{variable} = protocol.load_labware({load_name!r}, {str(slot)!r})"]
+        definition_name = f"car_definition_{load_name}"
+        lines = []
+        if load_name not in self._embedded_definitions:
+            lines.append(f"{self.indent()}{definition_name} = {definition!r}")
+            self._embedded_definitions.add(load_name)
+        lines.append(f"{self.indent()}{variable} = protocol.load_labware_from_definition({definition_name}, {str(slot)!r})")
+        return lines
+
     def get_labware_setup(self, plates: List[Dict]) -> List[str]:
         """Writes the plate setup instructions for an OT script.
 
@@ -120,9 +135,7 @@ class CommandGenerator:
             logger.info(
                 f"Adding plate '{platename}' ({labware}) at position {plateindex}"
             )
-            commands.append(
-                f"{self.indent()}{platename} = protocol.load_labware('{labware}', '{plateindex}')"
-            )
+            commands.extend(self._load_labware(platename, labware, plateindex, "labware"))
         return commands
 
     def get_tiprack_setup(self, tipracks: List[Dict]) -> List[str]:
@@ -146,9 +159,7 @@ class CommandGenerator:
             labware = tiprack["labware"]
             index = tiprack["index"]
             logger.info(f"Adding tiprack '{name}' ({labware}) at position {index}")
-            commands.append(
-                f"{self.indent()}{name} = protocol.load_labware('{labware}', '{index}')"
-            )
+            commands.extend(self._load_labware(name, labware, index, "tipracks"))
         return commands
 
     def get_pipette_setup(

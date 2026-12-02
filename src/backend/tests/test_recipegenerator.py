@@ -243,7 +243,8 @@ class RecipeGeneratorTestCase(DjangoTestCase):
         action_nums = [a["action_number"] for a in actions]
         
         # Actions should be renumbered sequentially
-        self.assertEqual(action_nums, [1, 2, 3])
+        # A partial action mapping must preserve the other pathway's actions.
+        self.assertEqual(action_nums, [1, 2, 3, 4, 5, 6])
     
     def test_get_variable_names(self):
         """Test retrieving variable names."""

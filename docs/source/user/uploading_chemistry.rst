@@ -64,6 +64,22 @@ CSV when creating an OT protocol (see :doc:`ot_protocols`).  The custom
 CSV overrides the auto-generated compound ordering sheet for the
 specified batch.
 
+Recipes for Custom Chemistry Uploads
+-----------------------------------
+
+For each reaction step ``N``, the values in ``reaction-name-N`` and
+``reaction-recipe-N`` must match a recipe's reaction class and name in the
+database. A supplied product SMILES does not replace the recipe definition.
+
+When using a new database, import the bundled library through
+**Workbench → Recipes → Load bundled recipes**. This imports only recipes
+included in the package. Import or create laboratory-specific recipes
+separately, preserving their exact class and name.
+
+If a recipe is missing, validation reports its class/name, reaction step and
+first referring CSV row. Import the definition and retry the upload. No
+project is created for an upload that fails validation.
+
 SMILES Canonicalisation
 -----------------------
 
