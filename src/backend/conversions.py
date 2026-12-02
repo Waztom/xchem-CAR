@@ -14,7 +14,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def well_index_to_well_name(wellindex: int, platesize: int) -> str:
+def well_index_to_well_name(wellindex: int, platesize: int, rows: int = None) -> str:
     """Converts a well index to a human readable well name
 
     Parameters
@@ -29,6 +29,10 @@ def well_index_to_well_name(wellindex: int, platesize: int) -> str:
     wellname: str
         The well name eg. A01
     """
+    if rows is not None:
+        if type(rows) is not int or not 1 <= rows <= 26 or platesize % rows or not 0 <= wellindex < platesize:
+            raise ValueError("Invalid rectangular plate geometry or well index.")
+        return f"{chr(65 + wellindex % rows)}{wellindex // rows + 1:02d}"
     platewellindexconversions = {
         4: "A" + "%02d" % ((wellindex) + 1,),
         24: "ABCD"[(wellindex) % 4] + "%02d" % ((wellindex) // 4 + 1,),

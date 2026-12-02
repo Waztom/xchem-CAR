@@ -10,6 +10,7 @@ import logging
 
 from backend.models import Well
 from backend.opentrons.labwareavailable import labware_plates
+from backend.opentrons.equipment import configured_labware
 
 logger = logging.getLogger(__name__)
 
@@ -198,10 +199,10 @@ class VolumeManager:
         )
 
         try:
-            aspirateheightconvesion_m = labware_plates[labware][
+            aspirateheightconvesion_m = configured_labware(self.script_generator, labware_plates)[labware][
                 "aspirateheightconversion-m"
             ]
-            aspirateheightconvesion_c = labware_plates[labware][
+            aspirateheightconvesion_c = configured_labware(self.script_generator, labware_plates)[labware][
                 "aspirateheightconversion-c"
             ]
 

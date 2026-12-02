@@ -47,6 +47,7 @@ class OTBatchProtocol(models.Model):
         Batch, related_name="otbatchprotocols", on_delete=models.CASCADE
     )
     celery_taskid = models.CharField(max_length=50)
+    equipment_configuration = models.JSONField(default=dict, blank=True, editable=False)
     zipfile = models.FileField(upload_to="otbatchprotocols/", max_length=255, null=True)
 
 

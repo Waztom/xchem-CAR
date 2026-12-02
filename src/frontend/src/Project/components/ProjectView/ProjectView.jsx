@@ -5,7 +5,13 @@ import { useBatchNavigationStore } from '../../../common/stores/batchNavigationS
 import { useCurrentProjectStore } from '../../../common/stores/currentProjectStore';
 import { useGetBatches } from '../../../common/hooks/useGetBatches';
 import { ReactionDetailsDialog } from '../ReactionDetailsDialog/ReactionDetailsDialog';
-import { List, ListItem, ListItemText, CircularProgress } from '@mui/material';
+import {
+  Alert,
+  List,
+  ListItem,
+  ListItemText,
+  CircularProgress,
+} from '@mui/material';
 
 export const ProjectView = () => {
   const currentProject = useCurrentProjectStore.useCurrentProject();
@@ -23,9 +29,15 @@ export const ProjectView = () => {
         </List>
       }
     >
+      {!batches?.some((batch) => selected[batch.id]) && (
+        <Alert severity="info">
+          Select a batch in the navigation to view reactions, batch settings and
+          protocol files.
+        </Alert>
+      )}
       {batches
-        ?.filter(batch => selected[batch.id])
-        .map(batch => {
+        ?.filter((batch) => selected[batch.id])
+        .map((batch) => {
           return (
             <BatchContext.Provider key={batch.id} value={batch}>
               <BatchView />

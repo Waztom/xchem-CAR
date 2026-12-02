@@ -155,6 +155,7 @@ class Reaction(models.Model):
         null=True,
     )
     success = models.BooleanField(default=True)
+    is_control = models.BooleanField(default=False, help_text="Control label only; does not alter protocol generation.")
 
 
 class PubChemInfo(models.Model):

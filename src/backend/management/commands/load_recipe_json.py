@@ -25,6 +25,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from backend.recipe_utils import normalize_duration_unit
 
 from backend.models import (
     Recipe,
@@ -251,6 +252,7 @@ def _load_recipe(
         version=version,
         parent=parent,
         description=data.get("description", ""),
+        created_by=data.get("created_by", ""),
         intramolecular=data.get("intramolecular", False),
         estimated_yield=data.get("estimated_yield"),
         reaction_smarts=data.get("reaction_smarts", []),
@@ -313,7 +315,7 @@ def _create_stir_action(session: RecipeActionSession, action: dict) -> None:
         temperature=action.get("temperature", 25),
         temperature_unit=action.get("temperature_unit", "degC"),
         duration=action["duration"],
-        duration_unit=action.get("duration_unit", "h"),
+        duration_unit=normalize_duration_unit(action.get("duration_unit", "h")),
         stirring_speed=action.get("stirring_speed", "normal"),
         plate_role=action.get("plate_role", "reaction"),
         plate_role_index=action.get("plate_role_index", action.get("plate_index", 1)),

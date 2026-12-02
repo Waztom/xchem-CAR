@@ -233,6 +233,31 @@ class TestProjectCRUD(APITestBase):
         )
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
 
+    def test_edit_project_details_accepts_upload_style_names_and_preserves_batches(self):
+        created = self.project.init_date
+        batch_ids = list(self.project.batches.values_list("id", flat=True))
+        details = {
+            "name": "Updated project 01", "proteintarget": "BRD4",
+            "submittername": "Claire Smith", "submitterorganisation": "Partner laboratory",
+        }
+        resp = self.client.patch(f"/api/projects/{self.project.pk}/", details, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.project.refresh_from_db()
+        for field, value in details.items():
+            self.assertEqual(getattr(self.project, field), value)
+            self.assertEqual(resp.json()[field], value)
+        self.assertEqual(self.project.init_date, created)
+        self.assertEqual(list(self.project.batches.values_list("id", flat=True)), batch_ids)
+
+    def test_project_name_edit_rejects_blank_invalid_and_oversized_values(self):
+        original = self.project.name
+        for value in ["   ", "bad/name", "x" * 101]:
+            with self.subTest(value=value):
+                resp = self.client.patch(f"/api/projects/{self.project.pk}/", {"name": value}, format="json")
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+                self.project.refresh_from_db()
+                self.assertEqual(self.project.name, original)
+
 
 class TestBatchCRUD(APITestBase):
     """BatchViewSet CRUD tests."""
@@ -621,6 +646,70 @@ class TestProjectCreateProjectAction(APITestBase):
 
 class TestProjectGetTaskStatus(APITestBase):
     """Tests for ProjectViewSet.get_task_status action."""
+
+    @patch("backend.api.AsyncResult")
+    def test_validate_only_six_element_payload_is_unpacked(self, mock_result):
+        warnings = {"field": ["check_reaction"], "warning_string": ["Missing recipe"]}
+        task = mock_result.return_value
+        task.status = "SUCCESS"
+        task.get.return_value = ("custom-chem", warnings, False, None, None, {})
+        response = self.client.get("/api/projects/gettaskstatus/?task_id=validate-only")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["validated"])
+        import json
+        self.assertEqual(json.loads(response.json()["validation_errors"]), warnings)
+
+    @patch("backend.api.AsyncResult")
+    def test_validate_only_success_has_no_project_id(self, mock_result):
+        task = mock_result.return_value
+        task.status = "SUCCESS"
+        task.get.return_value = ("custom-chem", {}, True, None, None, {})
+        response = self.client.get("/api/projects/gettaskstatus/?task_id=validate-only")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["validated"])
+        self.assertNotIn("project_id", response.json())
+
+    @patch("backend.api.AsyncResult")
+    def test_invalid_upload_needs_no_created_project_id(self, mock_result):
+        import json
+        warnings = {"field": ["check_reaction"], "warning_string": ["Missing recipe"]}
+        task = mock_result.return_value
+        task.status = "SUCCESS"
+        task.get.return_value = (warnings, False, {"projectname": "Not created"})
+        response = self.client.get("/api/projects/gettaskstatus/?task_id=upload")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["validated"])
+        self.assertNotIn("project_id", response.json())
+        self.assertEqual(json.loads(response.json()["validation_errors"]), warnings)
+
+    @patch("backend.api.AsyncResult")
+    def test_missing_recipe_survives_validation_upload_and_status_polling(self, mock_result):
+        import json
+        import tempfile
+        from pathlib import Path
+        from backend.models import Recipe
+        from backend.tasks.validation import validate_file_upload
+        from backend.tasks.upload import upload_custom_reaction
+        from .test_validate import _make_custom_chem_csv_1step
+
+        before = Project.objects.count()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "missing-recipe.csv"
+            path.write_bytes(_make_custom_chem_csv_1step(n_rows=1).getvalue())
+            with patch("backend.validate.get_recipe_smarts", side_effect=Recipe.DoesNotExist):
+                validation = validate_file_upload.run(
+                    str(path), "custom-chem", {"projectname": "Not created"}, validate_only=False,
+                )
+            result = upload_custom_reaction.run(validation, fetch_pubchem=False, fetch_catalogue=False)
+            self.assertFalse(path.exists())
+        self.assertEqual(Project.objects.count(), before)
+        task = mock_result.return_value
+        task.status = "SUCCESS"
+        task.get.return_value = result
+        response = self.client.get("/api/projects/gettaskstatus/?task_id=missing-recipe")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["validated"])
+        self.assertIn("was not found", json.loads(response.json()["validation_errors"])["warning_string"][0])
 
     @patch("backend.api.AsyncResult")
     def test_pending_status(self, MockAsyncResult):

@@ -10,6 +10,7 @@ import {
   uploadProjectKey
 } from '../../../../common/api/projectsQueryKeys';
 import { ShowProjectButton } from '../components/ShowProjectButton';
+import { ShowValidationErrorsButton } from '../components/ShowValidationErrorsButton/ShowValidationErrorsButton';
 import { useTemporaryId } from '../../../../common/hooks/useTemporaryId';
 import { useGlobalSnackbar } from '../../../../common/hooks/useGlobalSnackbar';
 
@@ -74,7 +75,7 @@ export const useUploadProject = () => {
         addCeleryTask(task_id, {
           queryKey: getProjectUploadTaskStatusQueryKey({ task_id }),
           scope: scopes.GLOBAL,
-          onSuccess: async ({ project_id }) => {
+          onSuccess: async ({ project_id, validated, validation_errors }) => {
             /**
              * Load the projects again first, its used to navigate to the project in the ShowProjectButton component. The
              * reason why it's not completely optimistically updated is because some of the project fields are generated on the
@@ -85,6 +86,18 @@ export const useUploadProject = () => {
             await queryClient.refetchQueries(projectsQueryKey);
 
             closeSnackbar(creatingMessageId);
+
+            if (validated === false) {
+              enqueueSnackbarError('The project file validation failed', {
+                action: key => (
+                  <>
+                    <ShowValidationErrorsButton messageId={key} errors={JSON.parse(validation_errors)} />
+                    <CloseSnackbarButton messageId={key} />
+                  </>
+                )
+              });
+              return;
+            }
 
             enqueueSnackbarSuccess('Project has been created successfully', {
               action: key => (

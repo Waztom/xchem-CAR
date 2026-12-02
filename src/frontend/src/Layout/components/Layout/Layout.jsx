@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, useLayoutEffect, useRef, useState } from 'react';
 import { ProjectView } from '../../../Project';
 import { Header } from '../Header';
 import { styled } from '@mui/material/styles';
@@ -10,11 +10,19 @@ import { SuspenseWithBoundary } from '../../../common/components/SuspenseWithBou
 import { useLayoutStore } from '../../../common/stores/layoutStore';
 import { Landing } from '../Landing';
 import { SmilesValidationErrorsDialog } from '../SmilesValidationErrorsDialog';
+import { ProjectsToolbar } from '../Header/ProjectsToolbar';
+import { useWorkspaceStore } from '../../../common/stores/workspaceStore';
 
-const StyledRoot = styled('div')(({ theme }) => ({
+const Workbench = lazy(() =>
+  import('../../../Workbench/Workbench').then((module) => ({
+    default: module.Workbench,
+  })),
+);
+
+const StyledRoot = styled('div')(() => ({
   display: 'flex',
   flexDirection: 'column',
-  minHeight: '100vh'
+  minHeight: '100vh',
 }));
 
 const StyledHeader = styled('div')(({ theme }) => ({
@@ -22,7 +30,7 @@ const StyledHeader = styled('div')(({ theme }) => ({
   top: 0,
   zIndex: theme.zIndex.appBar,
   backgroundColor: theme.palette.background.default,
-  boxShadow: theme.shadows[2]
+  boxShadow: theme.shadows[2],
 }));
 
 const ContentContainer = styled('div')(({ theme }) => ({
@@ -30,38 +38,53 @@ const ContentContainer = styled('div')(({ theme }) => ({
   gap: theme.spacing(2),
   padding: theme.spacing(2),
   minHeight: 0, // Allow content to scroll
-  flex: 1
+  flex: 1,
 }));
 
-const Navigation = styled('aside')(({ theme }) => ({
-  flex: '1 0 300px'
+const Navigation = styled('aside')(() => ({
+  flex: '1 0 300px',
 }));
 
-const NavigationBox = styled('div')(({ theme }) => ({
+const NavigationBox = styled('div')(() => ({
   position: 'sticky',
-  top: theme.spacing(2)
+  top: 'calc(var(--car-header-height, 112px) + 16px)',
 }));
 
 const ProjectContainer = styled('main')(({ theme }) => ({
   flex: '1 1 100%',
   display: 'flex',
   flexDirection: 'column',
-  gap: theme.spacing(2)
+  gap: theme.spacing(2),
 }));
 
 export const Layout = () => {
   const navigationDisplayed = useLayoutStore.useNavigation();
   const projectViewDisplayed = useLayoutStore.useProjectView();
   const currentProject = useCurrentProjectStore.useCurrentProject();
+  const area = useWorkspaceStore((state) => state.area);
+  const workbenchVisited = useWorkspaceStore((state) => state.workbenchVisited);
+  const headerRef = useRef(null);
+  const [headerHeight, setHeaderHeight] = useState(112);
+  useLayoutEffect(() => {
+    const update = () =>
+      setHeaderHeight(headerRef.current?.getBoundingClientRect().height || 112);
+    const observer = new ResizeObserver(update);
+    if (headerRef.current) observer.observe(headerRef.current);
+    update();
+    return () => observer.disconnect();
+  }, []);
 
   useClearStoresOnProjectChange();
 
   return (
-    <StyledRoot>
-      <StyledHeader>
+    <StyledRoot style={{ '--car-header-height': `${headerHeight}px` }}>
+      <StyledHeader ref={headerRef}>
         <Header />
+        {area === 'projects' && <ProjectsToolbar />}
       </StyledHeader>
-      <ContentContainer>
+      <ContentContainer
+        style={{ display: area === 'projects' ? 'flex' : 'none' }}
+      >
         {currentProject ? (
           <>
             {navigationDisplayed && (
@@ -85,6 +108,13 @@ export const Layout = () => {
           <Landing />
         )}
       </ContentContainer>
+      {workbenchVisited && (
+        <div hidden={area !== 'workbench'}>
+          <SuspenseWithBoundary>
+            <Workbench />
+          </SuspenseWithBoundary>
+        </div>
+      )}
       <SmilesValidationErrorsDialog />
     </StyledRoot>
   );

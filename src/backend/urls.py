@@ -1,4 +1,6 @@
 from rest_framework import routers
+from .workbench_api import RecipeViewSet, ScreeningViewSet, ChemistryViewSet, MaintenanceViewSet
+from .equipment_api import OpentronsEquipmentViewSet
 
 # Import standard views
 from .api import (
@@ -39,6 +41,11 @@ from .api import (
 
 # Register standard routes
 router = routers.DefaultRouter()
+router.register("api/recipes", RecipeViewSet, "recipes")
+router.register("api/screening", ScreeningViewSet, "screening")
+router.register("api/chemistry", ChemistryViewSet, "chemistry")
+router.register("api/maintenance", MaintenanceViewSet, "maintenance")
+router.register("api/opentrons", OpentronsEquipmentViewSet, "opentrons")
 router.register("api/projects", ProjectViewSet, "projects")
 router.register("api/batches", BatchViewSet, "batches")
 router.register("api/targets", TargetViewSet, "targets")

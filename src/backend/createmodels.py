@@ -886,6 +886,8 @@ class CreateEncodedActionModels(object):
         recipe_stir : RecipeStirAction
             The recipe stir action blueprint from the DB
         """
+        from .recipe_utils import normalize_duration_unit
+
         try:
             stir = StirAction()
             stir.reaction_id = self.reaction_obj
@@ -894,7 +896,7 @@ class CreateEncodedActionModels(object):
             stir.plate_role = recipe_stir.plate_role
             stir.plate_role_index = recipe_stir.plate_role_index
             stir.duration = recipe_stir.duration
-            stir.durationunit = recipe_stir.duration_unit
+            stir.durationunit = normalize_duration_unit(recipe_stir.duration_unit)
             stir.temperature = recipe_stir.temperature
             stir.temperatureunit = recipe_stir.temperature_unit
             stir.save()

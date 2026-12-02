@@ -111,6 +111,7 @@ from .services.protocol_service import (
     initiate_ot_project,
     save_tmp_file,
 )
+from .workbench_api import BatchWorkbenchMixin, ProtocolArtifactsMixin, ReactionWorkbenchMixin
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
@@ -227,44 +228,18 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
             if task.status == "SUCCESS":
                 results = task.get()
-                validate_dict = results[0]
-                validated = results[1]
-                project_info = results[2]
-
-                if not project_info:
-                    if validated:
-                        data = {"task_status": task.status, "validated": True}
-                        return JsonResponse(data)
-
-                    if not validated:
-                        errorsummary = json.dumps(validate_dict)
-                        data = {
-                            "task_status": task.status,
-                            "validated": False,
-                            "validation_errors": errorsummary,
-                        }
-                        return JsonResponse(data)
-
-                if project_info:
-                    project_id = project_info["project_id"]
-
-                    if validated:
-                        data = {
-                            "task_status": task.status,
-                            "validated": True,
-                            "project_id": project_id,
-                        }
-                        return JsonResponse(data)
-
-                    if not validated:
-                        errorsummary = json.dumps(validate_dict)
-                        data = {
-                            "task_status": task.status,
-                            "validated": False,
-                            "validation_errors": errorsummary,
-                        }
-
-                        return JsonResponse(data)
+                if len(results) == 6:
+                    # A validate-only task returns the upload pipeline payload.
+                    _, validate_dict, validated, project_info, _, _ = results
+                else:
+                    # The final upload task returns a three-element summary.
+                    validate_dict, validated, project_info = results
+                data = {"task_status": task.status, "validated": validated}
+                if not validated:
+                    data["validation_errors"] = json.dumps(validate_dict)
+                elif project_info and project_info.get("project_id") is not None:
+                    data["project_id"] = project_info["project_id"]
+                return JsonResponse(data)
 
             if task.status == "PENDING":
                 data = {"task_status": task.status}
@@ -279,7 +254,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         )
 
 
-class BatchViewSet(viewsets.ModelViewSet):
+class BatchViewSet(BatchWorkbenchMixin, viewsets.ModelViewSet):
     queryset = Batch.objects.all()
     filterset_fields = ["project_id"]
 
@@ -432,7 +407,7 @@ class MethodViewSet(viewsets.ModelViewSet):
         return MethodSerializerAll if fetchall == "yes" else MethodSerializer
 
 
-class ReactionViewSet(viewsets.ModelViewSet):
+class ReactionViewSet(ReactionWorkbenchMixin, viewsets.ModelViewSet):
     queryset = Reaction.objects.all()
     filterset_fields = {"method_id": ["exact"]}
 
@@ -588,7 +563,7 @@ class OTProjectViewSet(viewsets.ModelViewSet):
         )
 
 
-class OTBatchProtocolViewSet(viewsets.ModelViewSet):
+class OTBatchProtocolViewSet(ProtocolArtifactsMixin, viewsets.ModelViewSet):
     queryset = OTBatchProtocol.objects.all()
     serializer_class = OTBatchProtocolSerializer
     filterset_fields = ["otproject_id", "batch_id", "celery_taskid"]
@@ -621,7 +596,7 @@ class TipRackViewSet(viewsets.ModelViewSet):
 class PlateViewSet(viewsets.ModelViewSet):
     queryset = Plate.objects.all()
     serializer_class = PlateSerializer
-    filterset_fields = ["otbatchprotocol_id"]
+    filterset_fields = ["otbatchprotocol_id", "otsession_id"]
 
 
 class ColumnViewSet(viewsets.ModelViewSet):
@@ -633,7 +608,7 @@ class ColumnViewSet(viewsets.ModelViewSet):
 class WellViewSet(viewsets.ModelViewSet):
     queryset = Well.objects.all()
     serializer_class = WellSerializer
-    filterset_fields = ["otsession_id"]
+    filterset_fields = ["otsession_id", "plate_id"]
 
 
 class CompoundOrderViewSet(viewsets.ModelViewSet):

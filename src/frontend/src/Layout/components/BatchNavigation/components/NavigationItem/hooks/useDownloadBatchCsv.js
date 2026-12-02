@@ -16,12 +16,15 @@ export const useDownloadBatchCsv = (batch) => {
     setLoading(true);
 
     try {
-      const queryKey = getTargetsQueryKey({ batch_id: batch.id, fetchall: 'yes' });
+      const queryKey = getTargetsQueryKey({
+        batch_id: batch.id,
+        fetchall: 'yes',
+      });
       const targets = await axiosGet(queryKey);
 
       // Flatten targets → methods → reactions into one row per method
       const data = targets
-        .map(target =>
+        .map((target) =>
           target.methods?.map((method, j) => ({
             'method-no': j + 1,
             'target-names': target.name,
@@ -35,13 +38,17 @@ export const useDownloadBatchCsv = (batch) => {
                     `reactant-${l + 1}-${k + 1}`,
                     reactant.smiles,
                   ]),
-                  [`reaction-product-smiles-${k + 1}`, reaction.products[0].smiles],
+                  [
+                    `reaction-product-smiles-${k + 1}`,
+                    reaction.products[0].smiles,
+                  ],
                   [`reaction-name-${k + 1}`, reaction.reactionclass],
                   [`reaction-recipe-${k + 1}`, reaction.recipe],
+                  [`reaction-control-${k + 1}`, reaction.is_control],
                 ])
-                .flat()
+                .flat(),
             ),
-          }))
+          })),
         )
         .flat(2)
         .filter(Boolean);

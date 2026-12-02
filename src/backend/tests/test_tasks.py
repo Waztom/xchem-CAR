@@ -2253,6 +2253,10 @@ class TestCreateOTScriptHappyPath(TestCase):
         patcher = patch("backend.tasks.ot_protocol.transaction")
         self.mock_transaction = patcher.start()
         self.addCleanup(patcher.stop)
+        from backend.opentrons.equipment import default_catalogue
+        equipment = patch("backend.tasks.ot_protocol.current_configuration", return_value={"revision": 0, "catalogue": default_catalogue(), "updated_at": None})
+        equipment.start()
+        self.addCleanup(equipment.stop)
 
     def _setup_mocks(
         self,
@@ -2325,7 +2329,13 @@ class TestCreateOTScriptHappyPath(TestCase):
     def test_creates_batch_protocol(self, *mocks):
         self._setup_mocks(*mocks)
         mock_OTBatchProtocol = mocks[-1]
-        create_ot_script(batchids=[1], protocol_name="P1")
+        from backend.opentrons.equipment import default_catalogue
+        snapshot = {"revision": 9, "catalogue": default_catalogue(), "updated_at": None}
+        snapshot["catalogue"]["labware"][0]["volume_well"] = 12000
+        with patch("backend.tasks.ot_protocol.current_configuration", return_value=snapshot):
+            create_ot_script(batchids=[1], protocol_name="P1")
+        self.assertEqual(mock_OTBatchProtocol.return_value.equipment_configuration, snapshot)
+        self.assertEqual(mock_OTBatchProtocol.return_value.equipment_configuration["revision"], 9)
         mock_OTBatchProtocol.return_value.save.assert_called()
 
     def test_calls_process_reaction_step(self, *mocks):
@@ -2381,6 +2391,10 @@ class TestCreateOTScriptNoActionSessions(TestCase):
         patcher = patch("backend.tasks.ot_protocol.transaction")
         self.mock_transaction = patcher.start()
         self.addCleanup(patcher.stop)
+        from backend.opentrons.equipment import default_catalogue
+        equipment = patch("backend.tasks.ot_protocol.current_configuration", return_value={"revision": 0, "catalogue": default_catalogue(), "updated_at": None})
+        equipment.start()
+        self.addCleanup(equipment.stop)
 
     def test_creates_encoded_action_models(
         self,
@@ -2500,6 +2514,10 @@ class TestCreateOTScriptExistingProtocol(TestCase):
         patcher = patch("backend.tasks.ot_protocol.transaction")
         self.mock_transaction = patcher.start()
         self.addCleanup(patcher.stop)
+        from backend.opentrons.equipment import default_catalogue
+        equipment = patch("backend.tasks.ot_protocol.current_configuration", return_value={"revision": 0, "catalogue": default_catalogue(), "updated_at": None})
+        equipment.start()
+        self.addCleanup(equipment.stop)
 
     def test_reuses_existing_protocol(
         self,
@@ -2614,6 +2632,10 @@ class TestCreateOTScriptMultiStep(TestCase):
         patcher = patch("backend.tasks.ot_protocol.transaction")
         self.mock_transaction = patcher.start()
         self.addCleanup(patcher.stop)
+        from backend.opentrons.equipment import default_catalogue
+        equipment = patch("backend.tasks.ot_protocol.current_configuration", return_value={"revision": 0, "catalogue": default_catalogue(), "updated_at": None})
+        equipment.start()
+        self.addCleanup(equipment.stop)
 
     def _setup(
         self,
@@ -2755,6 +2777,10 @@ class TestCreateOTScriptTempFileCleanup(TestCase):
         patcher = patch("backend.tasks.ot_protocol.transaction")
         self.mock_transaction = patcher.start()
         self.addCleanup(patcher.stop)
+        from backend.opentrons.equipment import default_catalogue
+        equipment = patch("backend.tasks.ot_protocol.current_configuration", return_value={"revision": 0, "catalogue": default_catalogue(), "updated_at": None})
+        equipment.start()
+        self.addCleanup(equipment.stop)
 
     @patch("backend.tasks.ot_protocol.os.path.exists", return_value=True)
     @patch("backend.tasks.ot_protocol.os.remove")
@@ -2874,6 +2900,10 @@ class TestCreateOTScriptZipErrors(TestCase):
         patcher = patch("backend.tasks.ot_protocol.transaction")
         self.mock_transaction = patcher.start()
         self.addCleanup(patcher.stop)
+        from backend.opentrons.equipment import default_catalogue
+        equipment = patch("backend.tasks.ot_protocol.current_configuration", return_value={"revision": 0, "catalogue": default_catalogue(), "updated_at": None})
+        equipment.start()
+        self.addCleanup(equipment.stop)
 
     def test_task_summary_false_on_zip_errors(
         self,

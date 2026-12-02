@@ -48,3 +48,5 @@ from .recipes import (  # noqa: F401
     RecipeExtractAction,
     RecipeMixAction,
 )
+
+from .equipment import OpentronsConfiguration  # noqa: F401

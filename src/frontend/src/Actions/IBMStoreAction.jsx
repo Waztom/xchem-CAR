@@ -2,7 +2,7 @@ import React from 'react';
 import Container from 'react-bootstrap/Container';
 import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
-import Image from 'react-bootstrap/Image';
+import { ChemicalStructure } from '../Images/ChemicalStructure';
 
 const IBMStoreAction = ({ action, actionno }) => {
   const actiontype = action.actiontype.capitalize();
@@ -15,7 +15,7 @@ const IBMStoreAction = ({ action, actionno }) => {
       </h5>
       <Row>
         <Col>
-          <Image src={action.materialimage} alt={action.material} fluid />
+          <ChemicalStructure value={action.materialsmiles} alt={action.material} />
         </Col>
       </Row>
     </Container>

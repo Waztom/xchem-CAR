@@ -1,50 +1,55 @@
 import React from 'react';
 import { AppBar, Toolbar, Typography, Button } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import { setNavigationDisplayed, setProjectViewDisplayed, useLayoutStore } from '../../../common/stores/layoutStore';
-import { setCurrentProject, useCurrentProjectStore } from '../../../common/stores/currentProjectStore';
-import { LayoutSwitch } from './components/LayoutSwitch/LayoutSwitch';
-import { CreateOTProjectButton } from './components/CreateOTProjectButton';
+import { setCurrentProject } from '../../../common/stores/currentProjectStore';
+import {
+  showProjects,
+  showWorkbench,
+  useWorkspaceStore,
+} from '../../../common/stores/workspaceStore';
 
 const StyledToolbar = styled(Toolbar)(({ theme }) => ({
   gap: theme.spacing(),
   '& button, a': {
-    color: `${theme.palette.common.white} !important`
-  }
+    color: `${theme.palette.common.white} !important`,
+  },
 }));
 
-const StyledHeading = styled(Button)(({ theme }) => ({
-  textTransform: 'none'
+const StyledHeading = styled(Button)(() => ({
+  textTransform: 'none',
 }));
 
 export const Header = () => {
-  const navigationDisplayed = useLayoutStore.useNavigation();
-  const projectViewDisplayed = useLayoutStore.useProjectView();
-  const currentProject = useCurrentProjectStore.useCurrentProject();
+  const area = useWorkspaceStore((state) => state.area);
 
   return (
     <AppBar position="static">
       <StyledToolbar>
-        <StyledHeading onClick={() => setCurrentProject(null)} disableRipple>
+        <StyledHeading
+          onClick={() => {
+            setCurrentProject(null);
+            showProjects();
+          }}
+          disableRipple
+        >
           <Typography variant="h6" component="h1">
             Chemist Assisted Robotics
           </Typography>
         </StyledHeading>
-        {!!currentProject && (
-          <>
-            <CreateOTProjectButton />
-            <LayoutSwitch 
-              checked={navigationDisplayed} 
-              onChange={setNavigationDisplayed} 
-              label="Navigation" 
-            />
-            <LayoutSwitch 
-              checked={projectViewDisplayed} 
-              onChange={setProjectViewDisplayed} 
-              label="Project view" 
-            />
-          </>
-        )}
+        <Button
+          aria-current={area === 'projects' ? 'page' : undefined}
+          variant={area === 'projects' ? 'outlined' : 'text'}
+          onClick={showProjects}
+        >
+          Projects
+        </Button>
+        <Button
+          aria-current={area === 'workbench' ? 'page' : undefined}
+          variant={area === 'workbench' ? 'outlined' : 'text'}
+          onClick={showWorkbench}
+        >
+          Workbench
+        </Button>
       </StyledToolbar>
     </AppBar>
   );

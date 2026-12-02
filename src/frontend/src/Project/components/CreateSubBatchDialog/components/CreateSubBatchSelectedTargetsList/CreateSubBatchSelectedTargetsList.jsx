@@ -1,3 +1,4 @@
+import { ChemicalStructure } from '../../../../../Images/ChemicalStructure';
 import React, { memo } from 'react';
 import { List, ListItem, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
@@ -10,7 +11,7 @@ const StyledListItem = styled(ListItem)(({ theme }) => ({
   gap: theme.spacing()
 }));
 
-const StyledImage = styled('img')({
+const StyledImage = styled(ChemicalStructure)({
   width: 120,
   height: 60,
   objectFit: 'contain'
@@ -27,9 +28,9 @@ const TargetsList = memo(() => {
     <List disablePadding>
       {selectedTargets.map(({ target, methodsCount }) => (
         <StyledListItem key={target.id}>
-          <StyledImage 
-            src={target.image} 
-            alt={target.name} 
+          <StyledImage
+            value={target.smiles}
+            alt={target.name}
           />
           <Typography variant="caption">
             <strong>{target.name}</strong>

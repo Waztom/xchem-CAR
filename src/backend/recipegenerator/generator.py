@@ -163,6 +163,18 @@ class RecipeGenerator:
             else:
                 value_params[key] = value
         
+        # Substitute while the original session/action numbers still identify
+        # the template locations. Reordering must not redirect a variable.
+        metadata_columns = {
+            "experiment_id", "recipe_name", "notes", "description",
+            "batch", "plate", "well", "row", "column"
+        }
+        for var_name, value in value_params.items():
+            if var_name in self.template.variables:
+                self._apply_variable(recipe, var_name, value)
+            elif var_name not in metadata_columns:
+                logger.warning(f"Unknown variable '{var_name}' in parameters, skipping")
+
         # Apply order preset if specified
         if order_preset_param and order_preset_param != "default":
             self._apply_order_preset(recipe, order_preset_param)
@@ -178,18 +190,12 @@ class RecipeGenerator:
             session_order = self._parse_order_value(session_order_param)
             self._reorder_sessions(recipe, session_order)
         
-        # Common metadata columns that should be silently ignored
-        metadata_columns = {
-            "experiment_id", "recipe_name", "notes", "description", 
-            "batch", "plate", "well", "row", "column"
-        }
-        
-        # Apply parameter value substitutions
-        for var_name, value in value_params.items():
-            if var_name in self.template.variables:
-                self._apply_variable(recipe, var_name, value)
-            elif var_name not in metadata_columns:
-                logger.warning(f"Unknown variable '{var_name}' in parameters, skipping")
+        # Keep original numbers through preset + explicit ordering overrides,
+        # then assign execution numbers exactly once.
+        for session_number, session in enumerate(recipe.get("sessions", []), 1):
+            session["session_number"] = session_number
+            for action_number, action in enumerate(session.get("actions", []), 1):
+                action["action_number"] = action_number
         
         return {
             "name": recipe_name,
@@ -359,6 +365,8 @@ class RecipeGenerator:
                         break
         
         # Validate all IDs in new_order exist
+        if len(new_order) != len(set(new_order)):
+            raise OrderingError("Action order contains duplicate IDs")
         for action_id in new_order:
             if action_id not in action_id_to_action:
                 raise OrderingError(
@@ -369,14 +377,10 @@ class RecipeGenerator:
         reordered = [action_id_to_action[aid] for aid in new_order]
         
         # Include any actions not in new_order at the end (preserve them)
-        ordered_actions_set = set(new_order)
-        for action_id, action in action_id_to_action.items():
-            if action_id not in ordered_actions_set:
+        ordered_objects = {id(action) for action in reordered}
+        for action in actions_container:
+            if id(action) not in ordered_objects:
                 reordered.append(action)
-        
-        # Renumber actions sequentially
-        for i, action in enumerate(reordered, 1):
-            action["action_number"] = i
         
         # Update recipe
         session["actions"] = reordered
@@ -400,6 +404,8 @@ class RecipeGenerator:
                     break
         
         # Validate all IDs in new_order exist
+        if len(new_order) != len(set(new_order)):
+            raise OrderingError("Session order contains duplicate IDs")
         for session_id in new_order:
             if session_id not in session_id_to_session:
                 raise OrderingError(f"Session '{session_id}' not found")
@@ -419,10 +425,6 @@ class RecipeGenerator:
             if session.get("session_number") not in mapped_session_nums:
                 if session not in reordered:
                     reordered.append(session)
-        
-        # Renumber sessions sequentially
-        for i, session in enumerate(reordered, 1):
-            session["session_number"] = i
         
         recipe["sessions"] = reordered
     

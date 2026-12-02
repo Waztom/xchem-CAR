@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Spinner from 'react-bootstrap/Spinner';
-import Image from 'react-bootstrap/Image';
+import { ChemicalStructure } from './ChemicalStructure';
 
 const ProductImage = ({ reactionid }) => {
   // Use hooks instead of classes
@@ -11,7 +11,7 @@ const ProductImage = ({ reactionid }) => {
   useEffect(() => {
     async function fetchData() {
       try {
-        const request = await axios.get(`api/products?search=${reactionid}`);
+        const request = await axios.get(`api/products/?reaction_id=${reactionid}`);
         setProduct(request.data);
         setLoading(false);
       } catch (err) {
@@ -19,7 +19,7 @@ const ProductImage = ({ reactionid }) => {
       }
     }
     fetchData();
-  }, []);
+  }, [reactionid]);
 
   if (isLoading) {
     return (
@@ -29,7 +29,7 @@ const ProductImage = ({ reactionid }) => {
     );
   }
 
-  return Product.map((product) => <Image src={product.image} fluid />);
+  return Product.map((product) => <ChemicalStructure key={product.id} value={product.smiles} alt="Product structure" />);
 };
 
 export default ProductImage;

@@ -83,6 +83,16 @@ All tests live in ``src/backend/tests/``.
    Always use ``--noinput`` to avoid interactive prompts when a stale
    ``test_postgres`` database exists from interrupted runs.
 
+The Workbench integration suite can also run against an isolated SQLite
+database without PostgreSQL or Celery services::
+
+   MANIFOLD_API_KEY=test python3 manage.py test backend.tests.test_workbench --settings=CAR.test_settings --noinput
+
+These settings use temporary local media/database paths and are only for
+tests or local previews. Container CI remains the check for the production
+Python/Django/PostgreSQL stack. The full backend suite retains live PubChem
+tests and requires network access for those checks.
+
 The test suite includes **1080+ tests** covering:
 
 - API endpoints and serialisation

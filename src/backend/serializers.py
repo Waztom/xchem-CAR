@@ -148,12 +148,20 @@ class BatchSerializerAll(serializers.ModelSerializer):
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    # Match project names accepted by the upload form and create_project_model.
+    # The database stores these as text; Django's default slug validator is
+    # stricter than the upload route and would reject names containing spaces.
+    name = serializers.RegexField(
+        regex=r"^[a-zA-Z0-9_ -]+$", max_length=100,
+        error_messages={"invalid": "Use letters, numbers, spaces, hyphens or underscores."},
+    )
+
     class Meta:
         model = Project
         fields = "__all__"
 
 
-class ProjectSerializerAll(serializers.ModelSerializer):
+class ProjectSerializerAll(ProjectSerializer):
     batches = BatchSerializer(many=True, read_only=True)
 
     class Meta:

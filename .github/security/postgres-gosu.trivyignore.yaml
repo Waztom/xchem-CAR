@@ -1,0 +1,13 @@
+# Applied only to the postgres:17-alpine scan, after symbol inspection and
+# govulncheck succeed on gosu from the exact same image digest being scanned.
+# See docs/source/reference/security_scanning.rst for evidence and review rules.
+vulnerabilities:
+  - id: CVE-2025-68121
+    paths:
+      - usr/local/bin/gosu
+    expired_at: 2027-02-18
+    statement: >-
+      Not affected: this gosu binary has no crypto/tls symbols. The CVE requires
+      TLS session resumption with a mutated CA pool. Every PostgreSQL scan first
+      checks that symbols are readable, crypto/tls is absent, and govulncheck
+      binary analysis succeeds. Other paths, CVEs and images remain unfiltered.
